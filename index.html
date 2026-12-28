@@ -27,7 +27,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let token='';try{token=localStorage.token||''}catch{}
 const keep=t=>{token=t;try{localStorage.token=t}catch{}};
 async function api(path,body,method){
-  const down='Cannot reach the server. Open the deployed site, not the file on your computer.';
+  const down='Cannot reach the server. Run "node server.js", then open http://localhost:3000 (do not double-click index.html).';
   let r,d;
   try{r=await fetch('/api/'+path,{method:method||(body?'POST':'GET'),headers:{Authorization:token},body:body&&JSON.stringify(body)});d=await r.json()}catch{throw Error(down)}
   if(!r.ok)throw Error(d.error);return d;
@@ -87,7 +87,7 @@ async function visit(name){
 function auth(){
   theme('midnight');
   app.innerHTML=`<h1>nex.gust</h1><p>Your links, a quiz for your friends and a private message box, on one page.</p><section><form><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><button value="login">Log in</button><button value="signup">Create account</button><p id="err" role="alert"></p></form></section>`;
-  if(location.protocol==='file:')$('#err').textContent="Open the deployed site, not this file.";
+  if(location.protocol==='file:')$('#err').textContent='This file was opened directly. Run "node server.js" and open http://localhost:3000 instead.';
   on('form','submit',async e=>{$('#err').textContent='';const d=await api(e.submitter.value,Object.fromEntries(new FormData(e.target)));keep(d.token);route()});
 }
 
