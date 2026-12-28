@@ -36,9 +36,18 @@ function limited(key, max) {
   return a.length > max;
 }
 const fail = (code, msg) => { throw { code, msg }; };
-const publicPage = (name, u) => ({ user: name, ...u.page, views: u.views, hasQuiz: u.quiz.length > 0,
-  questions: u.quiz.map(q => ({ q: q.q, options: [...q.a].sort(() => Math.random() - .5) })),
-  board: u.board.slice(0, 20) });
+const shuffled = list => list.map(q => ({ q: q.q, options: [...q.a].sort(() => Math.random() - .5) }));
+const cleanQuiz = v => (Array.isArray(v) ? v : []).slice(0, 25)
+  .map(q => ({ q: str(q.q, 150), a: [...new Set((Array.isArray(q.a) ? q.a : []).map(x => str(x, 80)).filter(Boolean))].slice(0, 5) }))
+  .filter(q => q.q && q.a.length > 1);
+const scores = list => (list || []).slice(0, 20).map(e => ({ who: e.who, score: e.score, total: e.total }));
+const sealed = u => u.opens > Date.now();
+const publicPage = (name, u) => ({ user: name, ...u.page, views: u.views, questions: shuffled(u.quiz), board: scores(u.board),
+  vault: shuffled(u.vault || []), tries: scores(u.tries), opens: u.opens || 0, stickers: (u.capsule || []).map(m => m.sticker) });
+// The owner never receives capsule messages before the opening time.
+const mine = (name, u) => ({ user: name, page: u.page, quiz: u.quiz, inbox: u.inbox, board: u.board, vault: u.vault || [],
+  secret: u.secret || '', tries: u.tries || [], opens: u.opens || 0,
+  capsule: sealed(u) ? [] : u.capsule || [], sealedCount: sealed(u) ? (u.capsule || []).length : 0 });
 
 function api(kv, method, parts, b, token, ip) {
   const [route, name] = parts;
@@ -79,14 +88,19 @@ function api(kv, method, parts, b, token, ip) {
         motion: slug(b.motion, 'off'),
         extra: extra(b.extra),
         angle: Math.min(360, Math.max(0, +b.angle || 0)), power: Math.min(20, Math.max(1, +b.power || 8)) };
-      const quiz = (Array.isArray(b.quiz) ? b.quiz : []).slice(0, 20)
-        .map(q => ({ q: str(q.q, 150), a: [...new Set((Array.isArray(q.a) ? q.a : []).map(x => str(x, 80)).filter(Boolean))].slice(0, 5) }))
-        .filter(q => q.q && q.a.length > 1);
+      const quiz = cleanQuiz(b.quiz), vault = cleanQuiz(b.vault).slice(0, 10).map(q => ({ q: q.q, a: q.a.slice(0, 2) }));
       if (JSON.stringify(quiz) !== JSON.stringify(u.quiz)) { u.quiz = quiz; u.board = []; }
+      if (JSON.stringify(vault) !== JSON.stringify(u.vault || [])) { u.vault = vault; u.tries = []; }
+      u.secret = str(b.secret, 500).replace(/(https?:\/\/|www\.)\S+/gi, '[link removed]');
+      // The date is locked while sealed messages are waiting.
+      if (!(sealed(u) && u.capsule?.length)) {
+        const opens = +b.opens > 0 ? +b.opens : 0;
+        if (opens !== (u.opens || 0)) { u.opens = opens; if (opens > Date.now()) u.capsule ||= []; }
+      }
       kv.put('a:' + me, u.page.avatar); kv.put('b:' + me, u.page.banner); kv.put('g:' + me, u.page.background); store(me, u);
     }
-    if (method === 'DELETE') { u.inbox = u.inbox.filter(m => m.id !== name); store(me, u); }
-    return { user: me, page: u.page, quiz: u.quiz, inbox: u.inbox };
+    if (method === 'DELETE') { for (const k of ['inbox', 'board', 'tries', 'capsule']) u[k] = (u[k] || []).filter(m => m.id !== name); store(me, u); }
+    return mine(me, u);
   }
 
   const u = /^[a-z0-9_.]{3,20}$/.test(name || '') ? load(name) : null;
@@ -101,15 +115,37 @@ function api(kv, method, parts, b, token, ip) {
     u.inbox.length = Math.min(u.inbox.length, 200); store(name, u);
     return { ok: true };
   }
+  if (method === 'POST' && route === 'capsule') {
+    if (limited('cap' + ip, 5)) fail(429, 'Slow down a little.');
+    if (!sealed(u)) fail(400, 'This capsule is closed.');
+    const text = str(b.text, 500);
+    if (!text) fail(400, 'Write a message first.');
+    u.capsule ||= [];
+    if (u.capsule.length >= 200) fail(400, 'This capsule is full.');
+    u.capsule.push({ id: id(), from: str(b.from, 30), text, song: /^https:\/\//.test(b.song) ? str(b.song, 300) : '', sticker: [...str(b.sticker, 8)].slice(0, 2).join('') || '⭐' });
+    store(name, u);
+    return { ok: true };
+  }
+  if (method === 'POST' && route === 'vault') {
+    if (limited('vault' + name + ip, 3)) fail(429, 'The vault is jammed. Wait a minute.');
+    const who = str(b.who, 24), ans = Array.isArray(b.answers) ? b.answers : [], v = u.vault || [];
+    if (!who || !v.length) fail(400, 'Enter your name first.');
+    u.tries ||= [];
+    if (u.tries.filter(t => t.who.toLowerCase() === who.toLowerCase()).length >= 3) fail(429, 'No tries left for that name.');
+    const score = v.filter((q, i) => q.a[0] === ans[i]).length, open = score >= Math.ceil(v.length * .9);
+    u.tries.unshift({ id: id(), who, score, total: v.length, picks: ans.slice(0, 10).map(x => str(x, 80)) });
+    u.tries.length = Math.min(u.tries.length, 50); store(name, u);
+    return { score, total: v.length, open, secret: open ? u.secret : '', tries: scores(u.tries) };
+  }
   if (method === 'POST' && route === 'quiz') {
     if (limited('quiz' + ip, 10)) fail(429, 'Slow down a little.');
     const who = str(b.who, 24), ans = Array.isArray(b.answers) ? b.answers : [];
     if (!who || !u.quiz.length) fail(400, 'Enter your name first.');
     const score = u.quiz.filter((q, i) => q.a[0] === ans[i]).length, pct = Math.round(100 * score / u.quiz.length);
-    const message = pick(u, pct >= 75 ? 'high' : pct >= 40 ? 'mid' : 'low');
-    u.board.push({ who, score, total: u.quiz.length });
+    const message = pick(u, pct >= 80 ? 'high' : pct >= 50 ? 'mid' : 'low');
+    u.board.push({ id: id(), who, score, total: u.quiz.length, picks: ans.slice(0, 25).map(x => str(x, 80)) });
     u.board.sort((x, y) => y.score - x.score); u.board.length = Math.min(u.board.length, 50); store(name, u);
-    return { score, total: u.quiz.length, message, board: u.board.slice(0, 20) };
+    return { score, total: u.quiz.length, message, verdict: pct >= 80 ? 'Real friend' : pct >= 50 ? 'Good friend' : 'Fake friend', right: u.quiz.map((q, i) => q.a[0] === ans[i]), board: scores(u.board) };
   }
   fail(404, 'Not found.');
 }
