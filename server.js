@@ -11,6 +11,47 @@ const slug = (v, d) => /^[a-z0-9-]{1,24}$/.test(v) ? v : d;
 // Free space for future settings from index.html: any small object.
 const extra = v => v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 20000 ? v : {};
 
+const digest = v => crypto.createHash('sha256').update(v).digest('hex');
+// Only a hash of the recovery email is kept.
+const mailHash = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(v, 200)) ? digest(str(v, 200).toLowerCase()) : '';
+const fresh = (n, login) => ({ ...login, views: 0, quiz: [], board: [], inbox: [],
+  page: { name: n, bio: '', links: [], theme: 'midnight', avatar: '', banner: '', motion: 'wave', angle: 0, power: 8 } });
+const cookie = (req, k) => (req.headers.get('Cookie') || '').match(new RegExp('(?:^|; )' + k + '=([0-9a-f]+)'))?.[1] || '';
+const setCookie = (k, v, age) => `${k}=${v}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${age}`;
+const b64 = v => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
+
+const PROVIDERS = {
+  google: { auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'openid', iss: /^(https:\/\/)?accounts\.google\.com$/ },
+  github: { auth: 'https://github.com/login/oauth/authorize', token: 'https://github.com/login/oauth/access_token', scope: '' },
+  apple: { auth: 'https://appleid.apple.com/auth/authorize', token: 'https://appleid.apple.com/auth/token', scope: '', iss: /^https:\/\/appleid\.apple\.com$/ }
+};
+// Apple wants a short-lived signed token instead of a fixed client secret.
+async function appleSecret(env) {
+  const der = Buffer.from(env.APPLE_KEY.replace(/-----[^-]+-----|\\n|\s/g, ''), 'base64');
+  const key = await globalThis.crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const now = Math.floor(Date.now() / 1000);
+  const data = b64({ alg: 'ES256', kid: env.APPLE_KEY_ID }) + '.' + b64({ iss: env.APPLE_TEAM, iat: now, exp: now + 300, aud: 'https://appleid.apple.com', sub: env.APPLE_ID });
+  const sig = await globalThis.crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, Buffer.from(data));
+  return data + '.' + Buffer.from(sig).toString('base64url');
+}
+// Returns the person's permanent ID at the provider.
+async function identify(provider, code, redirect, env) {
+  const P = PROVIDERS[provider], up = provider.toUpperCase();
+  const secret = provider === 'apple' ? await appleSecret(env) : env[up + '_SECRET'];
+  const res = await fetch(P.token, { method: 'POST', headers: { Accept: 'application/json' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: env[up + '_ID'], client_secret: secret }) });
+  const t = await res.json();
+  if (provider === 'github') {
+    const me = await (await fetch('https://api.github.com/user', { headers: { Authorization: 'Bearer ' + t.access_token, 'User-Agent': 'nex-gust' } })).json();
+    if (!me.id) throw new Error('no user');
+    return String(me.id);
+  }
+  // The ID token came straight from the provider over HTTPS.
+  const c = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64url'));
+  if (c.aud !== env[up + '_ID'] || !P.iss.test(c.iss) || c.exp * 1000 < Date.now() || !c.sub) throw new Error('bad token');
+  return c.sub;
+}
+
 const RESULTS = {
   high: ['You know {n} so well they wanna give you a hug.', '{n} is wondering if you read their diary.', 'Certified best friend. {n} owes you snacks.', 'You and {n} basically share one brain.', '{n} would pick you for their team first.', 'Scary good. {n} has no secrets from you.', 'Matching bracelets with {n} are overdue.'],
   mid: ['Solid friend, but {n} still has some lore for you.', '{n} says: nice try, hang out more.', 'You know {n} about as well as their favourite barista.', 'Halfway to bestie. {n} is rooting for you.', '{n} is giving you a polite thumbs up.', 'Not bad. A sleepover with {n} would fix this.'],
@@ -64,8 +105,7 @@ function api(kv, method, parts, b, token, ip) {
       if (kv.get('u:' + n)) fail(409, 'That username is taken.');
       if (p.length < 8) fail(400, 'Password needs 8+ characters.');
       const salt = id();
-      store(n, { salt, pw: hash(p, salt), views: 0, quiz: [], board: [], inbox: [],
-        page: { name: n, bio: '', links: [], theme: 'midnight', avatar: '', banner: '', motion: 'wave', angle: 0, power: 8 } });
+      store(n, fresh(n, { salt, pw: hash(p, salt), mail: mailHash(b.email) }));
     } else { const u = kv.get('u:' + n); if (!u || hash(p, u.salt) !== u.pw) fail(401, 'Wrong username or password.'); }
     const t = id(); kv.put('s:' + t, n);
     return { token: t, user: n };
@@ -152,12 +192,85 @@ function api(kv, method, parts, b, token, ip) {
 
 // One Durable Object holds all data, so writes never clash.
 export class Store extends DurableObject {
+  async oauth(req, url) {
+    const [, , provider, step] = url.pathname.split('/'), kv = this.ctx.storage.kv, env = this.env;
+    const go = (to, ...cookies) => { const h = new Headers({ Location: to }); cookies.forEach(c => h.append('Set-Cookie', c)); return new Response(null, { status: 302, headers: h }); };
+    if (!Object.hasOwn(PROVIDERS, provider)) return go('/');
+    const P = PROVIDERS[provider], client = env[provider.toUpperCase() + '_ID'], redirect = `${url.origin}/auth/${provider}/callback`;
+    if (!client) return go('/#err=' + provider);
+    if (step === 'start') {
+      const state = id(), q = new URLSearchParams({ client_id: client, redirect_uri: redirect, response_type: 'code', state });
+      if (P.scope) q.set('scope', P.scope);
+      return go(P.auth + '?' + q, setCookie('st', state, 600));
+    }
+    const state = url.searchParams.get('state'), code = url.searchParams.get('code');
+    if (!code || !state || state !== cookie(req, 'st')) return go('/#err=' + provider);
+    try {
+      const key = `o:${provider}:${await identify(provider, code, redirect, env)}`, ticket = id();
+      kv.put('t:' + ticket, { key, exp: Date.now() + 6e5 });
+      return go('/#social', setCookie('gt', ticket, 600), setCookie('st', '', 0));
+    } catch (e) { console.error(e); return go('/#err=' + provider); }
+  }
+
+  // Social sign-in, recovery email and password reset.
+  account(route, b, req, url) {
+    const kv = this.ctx.storage.kv, ip = req.headers.get('CF-Connecting-IP') || 'local';
+    const session = n => { const t = id(); kv.put('s:' + t, n); return { token: t, user: n }; };
+    if (limited(route + ip, 8)) fail(429, 'Too many tries. Wait a minute.');
+    if (route === 'ticket' || route === 'claim') {
+      const k = 't:' + cookie(req, 'gt'), t = kv.get(k);
+      if (!t || t.exp < Date.now()) fail(401, 'That sign-in expired. Try again.');
+      let n = kv.get(t.key);
+      if (!n) {
+        if (route === 'ticket') return { pick: true };
+        n = str(b.user, 20).toLowerCase();
+        if (!/^[a-z0-9_.]{3,20}$/.test(n) || n === 'api') fail(400, 'Username: 3-20 letters, numbers, _ or .');
+        if (kv.get('u:' + n)) fail(409, 'That username is taken.');
+        kv.put('u:' + n, fresh(n, { salt: id(), pw: '', mail: '' }));
+        kv.put(t.key, n);
+      }
+      kv.delete(k);
+      return session(n);
+    }
+    if (route === 'email') {
+      const t = req.headers.get('Authorization') || '', n = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t), u = n && kv.get('u:' + n);
+      if (!u) fail(401, 'Log in first.');
+      if (!u.pw) fail(400, 'You sign in with a social account, so there is no password to reset.');
+      if (hash(String(b.pass || ''), u.salt) !== u.pw) fail(401, 'Wrong password.');
+      u.mail = mailHash(b.email); kv.put('u:' + n, u);
+      return { saved: !!u.mail };
+    }
+    if (route === 'forgot') {
+      if (!this.env.RESEND_KEY || !this.env.MAIL_FROM) fail(503, 'Password reset email is not set up yet.');
+      const n = str(b.user, 20).toLowerCase(), u = kv.get('u:' + n), to = str(b.email, 200);
+      if (u?.pw && u.mail && u.mail === mailHash(to) && !limited('mail' + n, 2)) {
+        const r = id(); kv.put('r:' + digest(r), { n, exp: Date.now() + 18e5 });
+        this.ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST',
+          headers: { Authorization: 'Bearer ' + this.env.RESEND_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: this.env.MAIL_FROM, to, subject: 'Reset your nex.gust password', text: `Reset it within 30 minutes: ${url.origin}/#reset=${r}\nIf you did not ask for this, ignore this email.` }) })
+          .then(async res => { if (!res.ok) console.error(await res.text()); }));
+      }
+      return { ok: true };
+    }
+    const k = 'r:' + digest(String(b.token || '')), r = kv.get(k), p = String(b.pass || '');
+    if (!r || r.exp < Date.now()) fail(400, 'That reset link has expired.');
+    if (p.length < 8) fail(400, 'Password needs 8+ characters.');
+    const u = kv.get('u:' + r.n), salt = id();
+    kv.put('u:' + r.n, { ...u, salt, pw: hash(p, salt) }); kv.delete(k);
+    for (const [key, n] of [...kv.list({ prefix: 's:' })]) if (n === r.n) kv.delete(key);
+    return session(r.n);
+  }
+
   async fetch(req) {
     const reply = (status, data) => Response.json(data, { status, headers: { 'X-Content-Type-Options': 'nosniff' } });
     try {
       const raw = await req.text();
       if (raw.length > 5e6) return reply(413, { error: 'That is too big.' });
-      const parts = new URL(req.url).pathname.slice(5).split('/');
+      const url = new URL(req.url);
+      if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
+      const parts = url.pathname.slice(5).split('/');
+      if (req.method === 'POST' && ['ticket', 'claim', 'email', 'forgot', 'reset'].includes(parts[0]))
+        return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
       return reply(200, api(this.ctx.storage.kv, req.method, parts, JSON.parse(raw || '{}') || {},
         req.headers.get('Authorization') || '', req.headers.get('CF-Connecting-IP') || 'local'));
     } catch (e) {
@@ -170,7 +283,7 @@ export class Store extends DurableObject {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), store = env.STORE.get(env.STORE.idFromName('main'));
-    if (url.pathname.startsWith('/api/')) return store.fetch(req);
+    if (/^\/(api|auth)\//.test(url.pathname)) return store.fetch(req);
     let html = page;
     // Link previews (Discord and so on) get the profile owner's name.
     const m = url.pathname.match(/^\/([a-z0-9_.]{3,20})$/);
