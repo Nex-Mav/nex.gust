@@ -2,11 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>nex.gust</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
 <style>
-:root,[data-theme=midnight]{--bg:#17132b;--card:#241e42;--text:#f1edff;--accent:#ffb84d}
+:root,[data-theme=midnight]{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--accent:#fff}
 [data-theme=sakura]{--bg:#ffdbe6;--card:#fff4f7;--text:#4a1830;--accent:#c92a68}
 [data-theme=forest]{--bg:#10291f;--card:#1a3c2e;--text:#e9f5df;--accent:#b5e655}
 [data-theme=ocean]{--bg:#06304a;--card:#0c4566;--text:#e5faff;--accent:#4fe3d0}
-[data-theme=paper]{--bg:#e9e9e4;--card:#fff;--text:#1c1c1c;--accent:#2347d9}
+[data-theme=paper]{--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--accent:#000}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif;min-height:100vh}
 main{max-width:640px;margin:auto;padding:16px}
@@ -30,7 +30,42 @@ iframe{width:100%;height:352px;border:0;border-radius:12px}
 .space{background:radial-gradient(circle at 20% 15%,#fff 1px,#0000 2px) 0 0/70px 90px,linear-gradient(#090b26,#2a1650);color:#fff;text-align:center}
 .space span{display:inline-block;font-size:2rem;margin:4px;animation:float 4s ease-in-out infinite alternate}.space span:nth-child(odd){animation-delay:-2s}
 @keyframes float{to{transform:translateY(-10px) rotate(12deg)}}@media(prefers-reduced-motion:reduce){.space span{animation:none}}
-</style></head><body><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
+body{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+h1{font-size:2.2rem;letter-spacing:-.02em;line-height:1.05}h2{letter-spacing:-.01em}
+section,.hero{backdrop-filter:blur(20px) saturate(180%);box-shadow:0 8px 30px #0003}
+button,.link,summary{transition:transform .1s ease-out}button:active,.link:active{transform:scale(.97)}
+#bg{position:fixed;inset:-48px;z-index:-1;background-size:cover;background-position:center}
+main.wide{max-width:1280px;padding-bottom:90px}
+.grid{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:20px;align-items:start}
+.tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.tags span,.tags a,.tags label{padding:4px 12px;border-radius:99px;border:1px solid var(--accent);margin:0;text-decoration:none}
+.tags input{width:auto;margin:0 6px 0 0}.views{display:flex;gap:6px;align-items:center;justify-content:center}
+nav{display:none;position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:3;gap:6px;padding:6px;border-radius:18px;background:color-mix(in srgb,var(--card) 85%,transparent);backdrop-filter:blur(20px)}
+nav a{flex:1;text-align:center;padding:10px 0;border-radius:12px;text-decoration:none;color:var(--text)}nav a.on{background:var(--accent);color:var(--bg)}
+#enter{display:grid;place-content:center;background:#0004}#enter section{min-width:min(340px,90vw);font-size:1rem}
+footer{text-align:center;padding:24px 0}
+@media(max-width:1024px){main.wide{max-width:640px}.grid{display:block}.pane{display:none}.pane.on{display:block}nav{display:flex}}
+@media(prefers-reduced-transparency:reduce){section,.hero,nav{background:var(--card);backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){button,.link{transition:none}.hero{transform:none!important}}
+.icons{display:flex;gap:22px;justify-content:center;font-size:2rem}
+.social{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--bg);color:var(--text);border:1px solid color-mix(in srgb,var(--text) 30%,transparent)}
+.providers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.providers .social{gap:6px;padding:12px 4px;margin:0}
+section,.hero{border-radius:28px;corner-shape:squircle}input,textarea,select,button,.link{border-radius:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px;margin:12px 0}
+.tile{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;margin:0;border-radius:24px;corner-shape:squircle;background:var(--card);color:var(--text);border:1px solid color-mix(in srgb,var(--text) 15%,transparent);text-align:center;text-decoration:none;font-size:.85rem;overflow:hidden;overflow-wrap:anywhere}
+.tile i{font-size:1.8rem}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.bento section{margin:0;aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;text-align:center}
+@media(max-width:480px){.bento section{aspect-ratio:auto;min-height:170px;padding:14px}}
+.providers .social{border-radius:14px}.providers i{font-size:1.2rem}
+section,.hero,.tile,.link{animation:rise .6s cubic-bezier(.2,.8,.2,1) backwards}
+.tile:nth-child(2n),.pane:nth-child(2) section{animation-delay:.08s}.tile:nth-child(3n),.pane:nth-child(3) section{animation-delay:.16s}
+@keyframes rise{from{opacity:0;translate:0 22px;scale:.96}}
+.tile,button,.link{transition:transform .1s ease-out,scale .35s cubic-bezier(.3,1.5,.5,1)}
+@media(hover:hover){.tile:hover,button:hover,a.link:hover{scale:1.04}}.tile:active{transform:scale(.95)}
+#preview .hero{animation:none}
+@media(prefers-reduced-motion:reduce){section,.hero,.tile,.link{animation:none}.tile,button,.link{transition:none;scale:1!important}}
+.about-icon{font-size:2rem;margin-bottom:12px}
+.providers>:only-child{grid-column:1/-1}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -106,7 +141,7 @@ function look(p){
   theme(p.theme);effects(p.effect);
   document.documentElement.style.setProperty('--accent',p.accent||'');
   if(!p.accent)document.documentElement.style.removeProperty('--accent');
-  document.body.style.backgroundImage=p.background?`linear-gradient(#0005,#0005),url("${p.background}")`:'';
+  backdrop(p.background,p.extra?.dim,p.extra?.blur);
 }
 const AUDIUS='https://api.audius.co/v1/tracks/';
 // Loops the chosen songs in order, skipping any that fail.
@@ -160,23 +195,26 @@ function games(p,name){
   const g=$('#games'),add=(html,cls)=>{const s=document.createElement('section');s.className=cls||'';s.innerHTML=html;g.append(s);return s};
   if(p.questions.length){
     const s=add(`<h2>Fake friend test: are you real with ${esc(p.name)}?</h2><div class="game"></div><div class="scores">${board(p.board)}</div>`);
+    const sc=s.querySelector('.scores');sc.insertAdjacentHTML('afterbegin','<h3>Fake friend test</h3>');$('#stats').append(sc);
     play(s.querySelector('.game'),p.questions,'Take the test',async(who,answers)=>{
       const r=await api('quiz/'+name,{who,answers});
       s.querySelector('.game').innerHTML=`<p class="stamp">${r.verdict}</p><h2>${r.score}/${r.total}</h2><p>${esc(r.message)}</p><p>${r.right.map((ok,i)=>(i+1)+(ok?' ✅':' ❌')).join('  ')}</p>`;
-      s.querySelector('.scores').innerHTML=board(r.board);
+      sc.innerHTML='<h3>Fake friend test</h3>'+board(r.board);
     });
   }
   if(p.vault.length){
-    const s=add(`<h2>🔐 ${esc(p.name)}'s trust vault</h2><p>Get ${Math.ceil(p.vault.length*.9)} of ${p.vault.length} right to read the secret. 3 tries per name.</p><div class="game"></div><div class="scores">${board(p.tries)}</div>`);
+    const s=add(`<h2>🔐 ${esc(p.name)}'s trust vault</h2><p>Get ${Math.ceil(p.vault.length*.9)} of ${p.vault.length} right to read the secret. 3 tries per name.</p><div class="game"></div><div class="scores"><h3>Trust vault</h3>${board(p.tries)}</div>`);
+    const sc=s.querySelector('.scores');$('#stats').append(sc);
     play(s.querySelector('.game'),p.vault,'Try to open it',async(who,answers)=>{
       const r=await api('vault/'+name,{who,answers});
       s.querySelector('.game').innerHTML=`<h2>${r.open?'🔓 Vault opened':'🔒 Still locked'}</h2><p>${'🟩'.repeat(r.score)+'⬛'.repeat(r.total-r.score)}</p><p>${esc(r.open?r.secret||'There is no secret inside.':r.score+' of '+r.total+' locks opened.')}</p>`;
-      s.querySelector('.scores').innerHTML=board(r.tries);
+      sc.innerHTML='<h3>Trust vault</h3>'+board(r.tries);
     });
   }
   if(p.opens){
     const open=p.opens<=Date.now();
     const s=add(`<h2>🚀 Space messages</h2><div>${p.stickers.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`+(open?`<p>The capsule has landed. ${esc(p.name)} can read it now.</p>`:`<p>${p.stickers.length} floating. Sealed until ${new Date(p.opens).toLocaleString()} (${until(p.opens)} left).</p><form><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" placeholder="A memory, wish or prediction" required></textarea><input name="song" type="url" placeholder="Song link (optional)"><select name="sticker">${['⭐','🚀','🪐','🌙','☄️','👽','💌','🫂'].map(x=>`<option>${x}</option>`).join('')}</select><button>Launch message</button></form>`),'space');
+    $('#msgs').append(s);
     const f=s.querySelector('form');
     if(f)f.onsubmit=async e=>{e.preventDefault();try{await api('capsule/'+name,Object.fromEntries(new FormData(f)));const v=document.createElement('span');v.textContent=f.sticker.value;s.querySelector('div').append(v);f.reset();alert('Launched into space.')}catch(x){alert(x.message)}};
   }
@@ -185,37 +223,99 @@ const lines=list=>esc(list.map(q=>[q.q,...q.a].join(' | ')).join('\n'));
 const local=t=>t?new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
 const picks=(title,list,qs)=>`<h2>${title}</h2>`+(list.map(e=>`<div class="msg"><details><summary>${esc(e.who)}: ${e.score}/${e.total}</summary>${(e.picks||[]).map((a,i)=>`<p>${esc(qs[i]?.q)}<br>${esc(a)} ${a===qs[i]?.a[0]?'✅':'❌'}</p>`).join('')}</details><button data-del="${e.id}">Remove</button></div>`).join('')||'<p>Nobody has played yet.</p>');
 
+const TAGS=['claude','chatgpt','gemini','spotify','roblox','x','instagram','discord','github','youtube','tiktok','minecraft','fortnite','anime','music','coding'];
+const SOCIALS=['discord','instagram','x','tiktok','youtube','github','roblox','spotify','twitch','snapchat','steam'];
+// Brightness is 20-150 (%), blur is 0-30 (px).
+function backdrop(img,dim=70,blur=0){
+  const b=document.getElementById('bg');
+  b.style.backgroundImage=img?`url("${img}")`:'';
+  b.style.filter=`brightness(${+dim/100}) blur(${+blur}px)`;
+}
+const sliders=x=>`<label>Wallpaper brightness<input type="range" name="dim" min="20" max="150" value="${+(x.dim??70)}"></label><label>Wallpaper blur<input type="range" name="blur" min="0" max="30" value="${+(x.blur??0)}"></label>`;
+const tagList=x=>Array.isArray(x.tags)?x.tags.map(String).slice(0,20):[];
+const web=u=>/^https?:\/\//i.test(u||'');
+function info(x){
+  const tags=tagList(x),soc=SOCIALS.filter(k=>web(x.socials?.[k]));
+  return (tags.length?`<div class="tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:'')
+  +(x.about?`<section><h2>About me</h2><p style="white-space:pre-wrap">${esc(x.about)}</p></section>`:'')
+  +(soc.length||x.email?`<section><h2>Find me</h2><div class="tiles">${soc.map(k=>`<a class="tile" href="${esc(x.socials[k])}" target="_blank" rel="noopener noreferrer"><i class="${k==='roblox'?'fa-solid fa-cube':'fa-brands fa-'+(k==='x'?'x-twitter':k)}" aria-hidden="true"></i>${k}</a>`).join('')}${/^[^\s@?&]+@[^\s@?&]+$/.test(x.email||'')?`<a class="tile" href="mailto:${esc(x.email)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i>email</a>`:''}</div></section>`:'');
+}
+const EYE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+
 async function visit(name){
-  const p=await api('page/'+name);look(p);const songs=p.songs||[];
-  app.innerHTML=head(p)+(songs.length?'<section><b id="song"></b><button id="play">Play</button><button id="next">Next song</button></section>':'')+(p.spotify?`<iframe title="Spotify" allow="encrypted-media" src="${esc(p.spotify.replace('.com/','.com/embed/'))}"></iframe>`:'')+p.links.map(l=>`<a class="link" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">${esc(l.label||l.url)}</a>`).join('')
-  +'<div id="games"></div>'
-  +`<section><h2>Leave ${esc(p.name)} a message</h2><form id="note"><input name="from" maxlength="30" placeholder="Your name (leave empty to stay anonymous)"><textarea name="text" maxlength="500" rows="3" placeholder="Your message" required></textarea><button>Send message</button></form></section><p class="center">${p.views} views · <a href="/">Make your own page</a></p><button id="share">Share this profile</button><button id="enter">Click to enter</button>`;
-  share($('#share'),p.name,name);
-  $('#enter').onclick=()=>{$('#enter').remove();if(songs.length)player(songs)};
-  const hero=$('.hero');hero.onpointermove=e=>{const r=hero.getBoundingClientRect();hero.style.transform=`perspective(700px) rotateY(${(e.clientX-r.x)/r.width*8-4}deg) rotateX(${4-(e.clientY-r.y)/r.height*8}deg)`};hero.onpointerleave=()=>hero.style.transform='';
+  const p=await api('page/'+name),x=p.extra||{},songs=p.songs||[];look(p);
+  document.title=`${p.name}'s profile | nex.gust by Nexero`;
+  const views=`<p class="views">${EYE}${p.views} ${p.views===1?'view':'views'}</p>`;
+  app.className='wide';
+  app.innerHTML=`<div class="grid"><div class="pane" data-tab="profile">${head(p)}${views}${info(x)}`
+  +(songs.length?'<section><b id="song"></b><button id="play">Play</button><button id="next">Next song</button></section>':'')
+  +(p.spotify?`<iframe title="Spotify" allow="encrypted-media" src="${esc(p.spotify.replace('.com/','.com/embed/'))}"></iframe>`:'')
+  +`<div class="tiles">${p.links.map(l=>`<a class="tile" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}"><i class="fa-solid fa-link" aria-hidden="true"></i>${esc((l.label||l.url).slice(0,30))}</a>`).join('')}</div>`
+  +`<button id="share">Share this profile</button></div>
+  <div class="pane" data-tab="quiz"><div id="games"></div></div>
+  <div class="pane" data-tab="messages"><div id="msgs"></div><section><h2>Leave ${esc(p.name)} a message</h2><form id="note"><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" rows="3" placeholder="Your message" required></textarea><button>Send message</button></form></section></div>
+  <div class="pane" data-tab="stats"><section id="stats"><h2>Stats</h2>${views}</section></div></div>
+  <footer><a href="/">Make your own page on nex.gust</a></footer>
+  <nav>${['profile','quiz','messages','stats'].map(t=>`<a href="#${t}">${t[0].toUpperCase()+t.slice(1)}</a>`).join('')}</nav>
+  <div id="enter"><section class="center"><h2>${esc(p.name)}</h2><button id="go">Click to enter</button>${p.background?sliders(x):''}</section></div>`;
   if(p.banner)banner($('canvas'),p);
   games(p,name);
+  if(!$('#games').children.length)$('#games').innerHTML='<section>No quiz here yet.</section>';
+  const show=()=>{const t=['quiz','messages','stats'].includes(location.hash.slice(1))?location.hash.slice(1):'profile';
+    app.querySelectorAll('.pane').forEach(e=>e.classList.toggle('on',e.dataset.tab===t));
+    app.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+t));scrollTo(0,0)};
+  onhashchange=show;show();
+  share($('#share'),p.name,name);
+  app.querySelectorAll('#enter input').forEach(i=>i.oninput=()=>backdrop(p.background,$('#enter [name=dim]').value,$('#enter [name=blur]').value));
+  $('#go').onclick=()=>{$('#enter').remove();if(songs.length)player(songs)};
   on('#note','submit',async e=>{await api('message/'+name,Object.fromEntries(new FormData(e.target)));e.target.reset();alert('Message sent.')});
 }
 
 function auth(){
-  theme('midnight');
-  app.innerHTML=`<h1>nex.gust</h1><p>Your links, a quiz for your friends and a private message box, on one page.</p><section><form><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><button value="login">Log in</button><button value="signup">Create account</button><p id="err" role="alert"></p></form></section>`;
-  if(location.protocol==='file:')$('#err').textContent="Open the deployed site, not this file.";
-  on('form','submit',async e=>{$('#err').textContent='';const d=await api(e.submitter.value,Object.fromEntries(new FormData(e.target)));keep(d.token);route()});
+  look({theme:'midnight'});app.className='';document.title='nex.gust by Nexero';
+  app.innerHTML=`<h1 class="center">nex.gust</h1><p class="center">One page for everything about you, made by Nexero.</p><section>
+  <p class="center">Continue with</p><div class="providers">${['github'].map(k=>`<a class="link social" href="/auth/${k}/start"><i class="fa-brands fa-${k}" aria-hidden="true"></i>${{github:'GitHub'}[k]}</a>`).join('')}</div>
+  <p class="center">Sign in or create an account</p><form id="login"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><input name="email" type="email" placeholder="Recovery email (optional, for new accounts)"><div class="providers"><button value="login">Log in</button><button value="signup">Create account</button></div><p id="err" role="alert"></p></form>
+  <details><summary>Forgot your password?</summary><form id="forgot"><input name="user" placeholder="Username" required><input name="email" type="email" placeholder="Your recovery email" required><button>Email me a reset link</button></form></details></section>
+  <p class="center">Scroll to learn more ↓</p>
+  <div class="bento"><section><i class="fa-solid fa-circle-info about-icon" aria-hidden="true"></i><h2>What is nex.gust?</h2><p>A free profile page at your own address. Add your links, socials and tags, then share it with friends.</p></section>
+  <section><i class="fa-solid fa-palette about-icon" aria-hidden="true"></i><h2>Make it yours</h2><p>Themes, wallpapers, snow and rain, a waving banner and your own music.</p></section>
+  <section><i class="fa-solid fa-gamepad about-icon" aria-hidden="true"></i><h2>Play with friends</h2><p>Run a fake friend test, hide a secret in a trust vault, and collect space messages that stay sealed until the day you choose.</p></section>
+  <section class="center"><i class="fa-solid fa-code about-icon" aria-hidden="true"></i><h2>Who made it?</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p></section></div>
+  <footer class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord"><i class="fa-brands fa-discord"></i></a><a href="mailto:nexero.projects@gmail.com" aria-label="Email"><i class="fa-solid fa-envelope"></i></a></footer>`;
+  if(location.protocol==='file:')$('#err').textContent='Open the deployed site, not this file.';
+  on('#forgot','submit',async e=>{await api('forgot',Object.fromEntries(new FormData(e.target)));alert('If those details match an account, a reset link is on its way.')});
+  on('#login','submit',async e=>{$('#err').textContent='';const d=await api(e.submitter.value,Object.fromEntries(new FormData(e.target)));keep(d.token);history.replaceState(null,'','/');route()});
+}
+
+// Screens reached from a social sign-in or an emailed reset link.
+function ask(title,field,path,extra){
+  look({theme:'midnight'});app.className='';
+  app.innerHTML=`<h1 class="center">${title}</h1><section><form>${field}<button>Continue</button><p id="err" role="alert"></p></form></section><p class="center"><a href="/">Back to login</a></p>`;
+  on('form','submit',async e=>{const d=await api(path,{...extra,...Object.fromEntries(new FormData(e.target))});keep(d.token);history.replaceState(null,'','/');edit()});
+}
+async function social(){
+  try{const d=await api('ticket',{});if(d.pick)return ask('Pick your username','<input name="user" placeholder="Username" required>','claim');keep(d.token);history.replaceState(null,'','/');edit()}
+  catch(x){history.replaceState(null,'','/');auth();$('#err').textContent=x.message}
 }
 
 async function edit(){
   let d;try{d=await api('me')}catch(x){if(x.message==='Log in first.')keep('');auth();$('#err').textContent=x.message;return}
-  const p=d.page;p.songs||=[];
+  const p=d.page;p.songs||=[];p.extra||={};const x=p.extra;app.className='';document.title='Edit your page | nex.gust by Nexero';
   const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${n}</option>`).join('');
   app.innerHTML=`<h1>Edit your page</h1><p><a href="/${d.user}">View my page</a></p><button id="share">Share my profile</button><div id="preview"></div>
   <section><form id="f">
   <label>Display name<input name="name" value="${esc(p.name)}"></label><label>Bio<textarea name="bio">${esc(p.bio)}</textarea></label>
   <label>Links, one per line as Label | https://address<textarea name="links" rows="3">${esc(p.links.map(l=>l.label+' | '+l.url).join('\n'))}</textarea></label>
-  <label>Theme<select name="theme">${opts([['midnight','Midnight'],['sakura','Sakura'],['forest','Forest'],['ocean','Ocean'],['paper','Paper']],p.theme)}</select></label>
+  <label>Theme<select name="theme">${opts([['midnight','Black'],['sakura','Sakura'],['forest','Forest'],['ocean','Ocean'],['paper','White']],p.theme)}</select></label>
+  <label>Description<textarea name="about" rows="4" maxlength="2000">${esc(x.about||'')}</textarea></label>
+  <label>Tags</label><div class="tags">${TAGS.map(t=>`<label><input type="checkbox" name="tag" value="${t}"${tagList(x).includes(t)?' checked':''}>${t}</label>`).join('')}</div>
+  <label>Your own tags, separated by commas<input name="custom" value="${esc(tagList(x).filter(t=>!TAGS.includes(t)).join(', '))}"></label>
+  <label>Public email (visitors can see this)<input type="email" name="email" value="${esc(x.email||'')}"></label>
+  <details><summary>Social links</summary>${SOCIALS.map(k=>`<label>${k}<input type="url" name="s_${k}" placeholder="https://" value="${esc(x.socials?.[k]||'')}"></label>`).join('')}</details>
+  ${sliders(x)}
   <label>Effect<select name="effect">${opts([['none','None'],['snow','Snow'],['rain','Rain'],['stars','Twinkling stars'],['fireflies','Fireflies'],['petals','Petals']],p.effect||'none')}</select></label>
-  <label>Accent colour<input type="color" name="accent" value="${p.accent||'#ffb84d'}"></label>
+  <label>Accent colour<input type="color" name="accent" value="${p.accent||'#ffffff'}"></label>
   <label>Background picture<input type="file" accept="image/*" id="background"></label>
   <label>Spotify playlist, album or song link<input name="spotify" value="${esc(p.spotify||'')}"></label>
   <label>Looping songs (up to 5), from Audius as used by <a href="https://nex-instant.edgeone.dev/" target="_blank" rel="noopener">nex.instant</a><input id="q" placeholder="Search a song or artist"></label>
@@ -233,8 +333,14 @@ async function edit(){
   <section>${picks('Friend test results',d.board,d.quiz)}${picks('Vault attempts',d.tries,d.vault)}</section><button id="out">Log out</button>`;
   const f=$('#f');
   app.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const t=f.elements[b.dataset.fill];t.value=[t.value.trim(),b.dataset.fill==='quiz'?FRIEND:TRUST].filter(Boolean).join('\n')});
-  const preview=()=>{for(const k of ['name','bio','theme','motion','angle','power','effect','spotify'])p[k]=f.elements[k].value;look(p);$('#preview').innerHTML=head(p);if(p.banner)banner($('#preview canvas'),p)};
+  const readExtra=()=>{const v=k=>f.elements[k].value.trim();
+    x.about=v('about');x.email=v('email');x.dim=+v('dim');x.blur=+v('blur');
+    x.tags=[...new Set([...[...f.querySelectorAll('[name=tag]:checked')].map(i=>i.value),...v('custom').split(',').map(t=>t.trim().slice(0,20)).filter(Boolean)])].slice(0,20);
+    x.socials=Object.fromEntries(SOCIALS.map(k=>[k,v('s_'+k)]).filter(e=>web(e[1])));
+  };
+  const preview=()=>{readExtra();for(const k of ['name','bio','theme','motion','angle','power','effect','spotify'])p[k]=f.elements[k].value;look(p);$('#preview').innerHTML=head(p);if(p.banner)banner($('#preview canvas'),p)};
   preview();
+  for(const k of ['dim','blur'])f.elements[k].oninput=()=>{x[k]=+f.elements[k].value;backdrop(p.background,x.dim,x.blur)};
   f.elements.accent.oninput=e=>{p.accent=e.target.value;look(p)};
   share($('#share'),p.name,d.user);
   const chosen=()=>{$('#chosen').innerHTML=p.songs.map((s,i)=>`<div class="msg">${esc(s.title)}<button type="button" data-i="${i}">Remove</button></div>`).join('');$('#chosen').querySelectorAll('button').forEach(b=>b.onclick=()=>{p.songs.splice(b.dataset.i,1);chosen()})};chosen();
@@ -254,12 +360,17 @@ async function edit(){
     alert('Page saved.');edit();
   });
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
+  $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
+  on('#sec','submit',async e=>{const r=await api('email',Object.fromEntries(new FormData(e.target)));e.target.reset();alert(r.saved?'Recovery email saved.':'Recovery email removed.')});
   $('#out').onclick=()=>{keep('');auth()};
 }
 
 function route(){
   const m=location.pathname.match(/^\/([a-z0-9_.]{3,20})$/);
   if(m)visit(m[1]).catch(e=>app.innerHTML=`<h1>${esc(e.message)}</h1><a href="/">Go home</a>`);
+  else if(location.hash==='#social')social();
+  else if(location.hash.startsWith('#reset='))ask('Choose a new password','<input name="pass" type="password" placeholder="New password (8+ characters)" required>','reset',{token:location.hash.slice(7)});
+  else if(location.hash.startsWith('#err=')){auth();$('#err').textContent='That sign-in is not set up yet or did not finish. Try another way.'}
   else token?edit():auth();
 }
 route();
