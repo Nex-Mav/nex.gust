@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>nex.gust</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root,[data-theme=midnight]{--bg:#17132b;--card:#241e42;--text:#f1edff;--accent:#ffb84d}
+[data-theme=sakura]{--bg:#ffdbe6;--card:#fff4f7;--text:#4a1830;--accent:#c92a68}
+[data-theme=forest]{--bg:#10291f;--card:#1a3c2e;--text:#e9f5df;--accent:#b5e655}
+[data-theme=ocean]{--bg:#06304a;--card:#0c4566;--text:#e5faff;--accent:#4fe3d0}
+[data-theme=paper]{--bg:#e9e9e4;--card:#fff;--text:#1c1c1c;--accent:#2347d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif;min-height:100vh}
+main{max-width:640px;margin:auto;padding:16px}
+section{background:var(--card);border-radius:18px;padding:18px;margin:16px 0;overflow-wrap:anywhere}
+h1,h2{line-height:1.15;margin:0 0 10px}
+input,textarea,select,button{font:inherit;width:100%;margin:5px 0;padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--text) 30%,transparent);background:var(--bg);color:var(--text)}
+input[type=range]{padding:0}
+button,.link{background:var(--accent);color:var(--bg);border:0;font-weight:700;cursor:pointer}
+.link{display:block;text-align:center;text-decoration:none;padding:12px;border-radius:12px;margin:8px 0}
+a{color:var(--accent)}label{display:block;margin-top:8px}
+canvas{width:100%;display:block;border-radius:18px}
+.av{width:96px;height:96px;border-radius:50%;object-fit:cover;border:4px solid var(--accent)}
+.center{text-align:center}.msg{border-bottom:1px solid var(--bg);padding:8px 0}
+</style></head><body><main id="app"></main>
+<script>
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let token='';try{token=localStorage.token||''}catch{}
+const keep=t=>{token=t;try{localStorage.token=t}catch{}};
+async function api(path,body,method){
+  const down='Cannot reach the server. Run "node server.js", then open http://localhost:3000 (do not double-click index.html).';
+  let r,d;
+  try{r=await fetch('/api/'+path,{method:method||(body?'POST':'GET'),headers:{Authorization:token},body:body&&JSON.stringify(body)});d=await r.json()}catch{throw Error(down)}
+  if(!r.ok)throw Error(d.error);return d;
+}
+const $=s=>app.querySelector(s);
+const on=(s,ev,fn)=>$(s).addEventListener(ev,async e=>{e.preventDefault();try{await fn(e)}catch(x){const o=$('#err');if(o)o.textContent=x.message;else alert(x.message)}});
+const theme=t=>document.documentElement.dataset.theme=t;
+
+let frame;
+// Banner: the image is cut into tiles, and each tile samples from a shifted spot.
+function banner(c,p){
+  cancelAnimationFrame(frame);
+  const W=800,H=260,M=30,S=10,x=c.getContext('2d'),img=new Image(),off=document.createElement('canvas');
+  c.width=W;c.height=H;off.width=W+M*2;off.height=H+M*2;
+  let gust=0,hover=false;c.onpointerenter=()=>hover=true;c.onpointerleave=()=>hover=false;
+  img.onload=()=>{
+    const k=Math.max(off.width/img.width,off.height/img.height);
+    off.getContext('2d').drawImage(img,(off.width-img.width*k)/2,(off.height-img.height*k)/2,img.width*k,img.height*k);
+    const draw=ms=>{
+      if(!c.isConnected)return;
+      const t=ms/400,a=p.angle*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
+      gust+=((hover?1:0)-gust)*.05;
+      const amp=p.motion==='off'?0:p.motion==='gust'?p.power*(.15+gust):+p.power;
+      if(!amp){x.drawImage(off,-M,-M)}
+      else if(p.motion==='sway'){const s=Math.sin(t/2)*amp;x.drawImage(off,-M+dx*s,-M+dy*s)}
+      else for(let i=0;i<W;i+=S)for(let j=0;j<H;j+=S){
+        const w=Math.sin((i*dx+j*dy)/70-t)*amp;
+        x.drawImage(off,i+M-dy*w,j+M+dx*w,S,S,i,j,S+1,S+1);
+      }
+      frame=requestAnimationFrame(draw);
+    };
+    frame=requestAnimationFrame(draw);
+  };
+  img.src=p.banner;
+}
+function shrink(file,max){return new Promise((ok,no)=>{
+  const i=new Image();i.onerror=()=>no(Error('That file is not an image.'));
+  i.onload=()=>{const k=Math.min(1,max/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85))};
+  i.src=URL.createObjectURL(file);
+})}
+const head=p=>`${p.banner?'<canvas></canvas>':''}<div class="center">${p.avatar?`<img class="av" alt="" src="${esc(p.avatar)}">`:''}<h1>${esc(p.name)}</h1><p>${esc(p.bio)}</p></div>`;
+const board=b=>`<h2>Leaderboard</h2>${b.length?'<ol>'+b.map(e=>`<li>${esc(e.who)}: ${e.score}/${e.total}</li>`).join('')+'</ol>':'<p>No scores yet. Be the first.</p>'}`;
+
+async function visit(name){
+  const p=await api('page/'+name);theme(p.theme);
+  app.innerHTML=head(p)+p.links.map(l=>`<a class="link" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">${esc(l.label||l.url)}</a>`).join('')
+  +(p.hasQuiz?`<section><h2>How well do you know ${esc(p.name)}?</h2><form id="quiz"><input name="who" maxlength="24" placeholder="Your name" required>${p.questions.map((q,i)=>`<label>${esc(q.q)}<select name="q${i}" required><option value="">Pick one</option>${q.options.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>`).join('')}<button>Check my score</button></form><div id="result"></div><div id="board">${board(p.board)}</div></section>`:'')
+  +`<section><h2>Leave ${esc(p.name)} a message</h2><form id="note"><input name="from" maxlength="30" placeholder="Your name (leave empty to stay anonymous)"><textarea name="text" maxlength="500" rows="3" placeholder="Your message" required></textarea><button>Send message</button></form></section><p class="center">${p.views} views · <a href="#">Make your own page</a></p>`;
+  if(p.banner)banner($('canvas'),p);
+  if(p.hasQuiz)on('#quiz','submit',async e=>{
+    const f=new FormData(e.target),r=await api('quiz/'+name,{who:f.get('who'),answers:p.questions.map((_,i)=>f.get('q'+i))});
+    e.target.remove();$('#result').innerHTML=`<h2>${r.score}/${r.total}</h2><p>${esc(r.message)}</p>`;$('#board').innerHTML=board(r.board);
+  });
+  on('#note','submit',async e=>{await api('message/'+name,Object.fromEntries(new FormData(e.target)));e.target.reset();alert('Message sent.')});
+}
+
+function auth(){
+  theme('midnight');
+  app.innerHTML=`<h1>nex.gust</h1><p>Your links, a quiz for your friends and a private message box, on one page.</p><section><form><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><button value="login">Log in</button><button value="signup">Create account</button><p id="err" role="alert"></p></form></section>`;
+  if(location.protocol==='file:')$('#err').textContent='This file was opened directly. Run "node server.js" and open http://localhost:3000 instead.';
+  on('form','submit',async e=>{$('#err').textContent='';const d=await api(e.submitter.value,Object.fromEntries(new FormData(e.target)));keep(d.token);route()});
+}
+
+async function edit(){
+  let d;try{d=await api('me')}catch(x){if(x.message==='Log in first.')keep('');auth();$('#err').textContent=x.message;return}
+  const p=d.page;theme(p.theme);
+  const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${n}</option>`).join('');
+  app.innerHTML=`<h1>Edit your page</h1><p><a href="#/u/${d.user}">View my page</a> (share that address with friends)</p><div id="preview"></div>
+  <section><form id="f">
+  <label>Display name<input name="name" value="${esc(p.name)}"></label><label>Bio<textarea name="bio">${esc(p.bio)}</textarea></label>
+  <label>Links, one per line as Label | https://address<textarea name="links" rows="3">${esc(p.links.map(l=>l.label+' | '+l.url).join('\n'))}</textarea></label>
+  <label>Theme<select name="theme">${opts([['midnight','Midnight'],['sakura','Sakura'],['forest','Forest'],['ocean','Ocean'],['paper','Paper']],p.theme)}</select></label>
+  <label>Profile picture<input type="file" accept="image/*" id="avatar"></label><label>Banner<input type="file" accept="image/*" id="banner"></label>
+  <label>Banner motion<select name="motion">${opts([['off','Off'],['wave','Waving flag'],['sway','Gentle sway'],['gust','Gusts when hovered']],p.motion)}</select></label>
+  <label>Wind direction (0° is rightwards, 90° is down)<input type="range" name="angle" min="0" max="360" value="${p.angle}"></label>
+  <label>Wind strength<input type="range" name="power" min="1" max="20" value="${p.power}"></label>
+  <label>Quiz, one question per line: Question | right answer | wrong | wrong<textarea name="quiz" rows="6" placeholder="My favourite food? | Ramen | Pizza | Salad">${esc(d.quiz.map(q=>[q.q,...q.a].join(' | ')).join('\n'))}</textarea></label>
+  <p>Changing the quiz clears its leaderboard.</p><button>Save page</button></form></section>
+  <section><h2>Messages for you</h2>${d.inbox.map(m=>`<div class="msg"><b>${esc(m.from||'Anonymous')}</b> · ${new Date(m.at).toLocaleDateString()}<br>${esc(m.text)}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>No messages yet. Share your page to get some.</p>'}</section><button id="out">Log out</button>`;
+  const f=$('#f');
+  const preview=()=>{for(const k of ['name','bio','theme','motion','angle','power'])p[k]=f.elements[k].value;theme(p.theme);$('#preview').innerHTML=head(p);if(p.banner)banner($('#preview canvas'),p)};
+  preview();
+  f.addEventListener('change',async e=>{try{if(e.target.type==='file'&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],e.target.id==='avatar'?300:1200);preview()}catch(x){alert(x.message)}});
+  on('#f','submit',async()=>{
+    const lines=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
+    await api('me',{...p,links:lines('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:lines('quiz').map(([q,...a])=>({q,a}))},'PUT');
+    alert('Page saved.');edit();
+  });
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
+  $('#out').onclick=()=>{keep('');auth()};
+}
+
+function route(){
+  const m=location.hash.match(/^#\/u\/([a-z0-9_]+)$/);
+  if(m)visit(m[1]).catch(e=>app.innerHTML=`<h1>${esc(e.message)}</h1><a href="#">Go home</a>`);
+  else token?edit():auth();
+}
+onhashchange=route;route();
+</script></body></html>
