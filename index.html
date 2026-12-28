@@ -20,14 +20,24 @@ a{color:var(--accent)}label{display:block;margin-top:8px}
 canvas{width:100%;display:block;border-radius:18px}
 .av{width:96px;height:96px;border-radius:50%;object-fit:cover;border:4px solid var(--accent)}
 .center{text-align:center}.msg{border-bottom:1px solid var(--bg);padding:8px 0}
-</style></head><body><main id="app"></main>
+body{background-size:cover;background-position:center;background-attachment:fixed}
+#fx{position:fixed;inset:0;width:100%;height:100%;border-radius:0;pointer-events:none;z-index:0}
+main{position:relative;z-index:1}section,.hero{background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(10px);border:1px solid color-mix(in srgb,var(--text) 15%,transparent)}
+.hero{border-radius:18px;padding:16px;margin:12px 0;transition:transform .15s}
+#enter{position:fixed;inset:0;margin:0;border-radius:0;z-index:5;background:var(--bg);color:var(--text);font-size:1.4rem}
+iframe{width:100%;height:352px;border:0;border-radius:12px}
+.stamp{display:inline-block;border:4px double var(--accent);color:var(--accent);padding:4px 14px;border-radius:8px;transform:rotate(-6deg);font-weight:700;font-size:1.5rem}
+.space{background:radial-gradient(circle at 20% 15%,#fff 1px,#0000 2px) 0 0/70px 90px,linear-gradient(#090b26,#2a1650);color:#fff;text-align:center}
+.space span{display:inline-block;font-size:2rem;margin:4px;animation:float 4s ease-in-out infinite alternate}.space span:nth-child(odd){animation-delay:-2s}
+@keyframes float{to{transform:translateY(-10px) rotate(12deg)}}@media(prefers-reduced-motion:reduce){.space span{animation:none}}
+</style></head><body><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let token='';try{token=localStorage.token||''}catch{}
 const keep=t=>{token=t;try{localStorage.token=t}catch{}};
 async function api(path,body,method){
-  const down='Cannot reach the server. Run "node server.js", then open http://localhost:3000 (do not double-click index.html).';
+  const down='Cannot reach the server. Open the deployed site, not the file on your computer.';
   let r,d;
   try{r=await fetch('/api/'+path,{method:method||(body?'POST':'GET'),headers:{Authorization:token},body:body&&JSON.stringify(body)});d=await r.json()}catch{throw Error(down)}
   if(!r.ok)throw Error(d.error);return d;
@@ -68,52 +78,179 @@ function shrink(file,max){return new Promise((ok,no)=>{
   i.onload=()=>{const k=Math.min(1,max/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85))};
   i.src=URL.createObjectURL(file);
 })}
-const head=p=>`${p.banner?'<canvas></canvas>':''}<div class="center">${p.avatar?`<img class="av" alt="" src="${esc(p.avatar)}">`:''}<h1>${esc(p.name)}</h1><p>${esc(p.bio)}</p></div>`;
+const head=p=>`${p.banner?'<canvas></canvas>':''}<div class="hero center">${p.avatar?`<img class="av" alt="" src="${esc(p.avatar)}">`:''}<h1>${esc(p.name)}</h1><p>${esc(p.bio)}</p></div>`;
 const board=b=>`<h2>Leaderboard</h2>${b.length?'<ol>'+b.map(e=>`<li>${esc(e.who)}: ${e.score}/${e.total}</li>`).join('')+'</ol>':'<p>No scores yet. Be the first.</p>'}`;
 
+let fxFrame,audio;
+function effects(type){
+  cancelAnimationFrame(fxFrame);
+  const c=document.getElementById('fx'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+  if(!type||type==='none'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const dots=Array.from({length:type==='rain'?160:90},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:1+Math.random()*3,s:.4+Math.random()}));
+  const draw=t=>{
+    x.clearRect(0,0,c.width,c.height);
+    for(const d of dots){
+      x.globalAlpha=type==='stars'?.3+.7*Math.abs(Math.sin(t/900*d.s+d.x)):.8;
+      x.fillStyle={snow:'#fff',rain:'#9cc7ff',stars:'#fff',fireflies:'#ffe96b',petals:'#ff9ec0'}[type];
+      if(type==='rain'){x.fillRect(d.x,d.y,1.5,12+d.r*3);d.y+=9*d.s+6}
+      else{x.beginPath();x.ellipse(d.x,d.y,d.r,type==='petals'?d.r*2:d.r,d.x/40,0,7);x.fill();
+        if(type==='snow'||type==='petals'){d.y+=d.s;d.x+=Math.sin(t/1000+d.r*9)*.5}
+        if(type==='fireflies'){d.x+=Math.sin(t/800*d.s+d.r*7);d.y+=Math.cos(t/900*d.s+d.r*5)}}
+      if(d.y>c.height)d.y=-20;
+    }
+    fxFrame=requestAnimationFrame(draw);
+  };
+  fxFrame=requestAnimationFrame(draw);
+}
+function look(p){
+  theme(p.theme);effects(p.effect);
+  document.documentElement.style.setProperty('--accent',p.accent||'');
+  if(!p.accent)document.documentElement.style.removeProperty('--accent');
+  document.body.style.backgroundImage=p.background?`linear-gradient(#0005,#0005),url("${p.background}")`:'';
+}
+const AUDIUS='https://api.audius.co/v1/tracks/';
+// Loops the chosen songs in order, skipping any that fail.
+function player(songs){
+  let i=0,bad=0;audio=new Audio();
+  const load=()=>{audio.src=AUDIUS+songs[i].id+'/stream?app_name=nexgust';$('#song').textContent=songs[i].title;audio.play().catch(()=>{})};
+  const next=()=>{i=(i+1)%songs.length;load()};
+  audio.onended=next;audio.onplaying=()=>bad=0;audio.onerror=()=>{if(++bad<songs.length)next();else $('#song').textContent='Music could not load.'};
+  audio.onplay=()=>$('#play').textContent='Pause';audio.onpause=()=>$('#play').textContent='Play';
+  $('#play').onclick=()=>audio.paused?audio.play():audio.pause();$('#next').onclick=next;load();
+}
+const share=(btn,name,user)=>btn.onclick=async()=>{
+  const text=`${name} made a website for their profile! ${location.origin}/${user}`;
+  try{await navigator.clipboard.writeText(text);btn.textContent='Copied, now paste it anywhere'}catch{prompt('Copy this:',text)}
+};
+
+const FRIEND=`What would I eat every day? | Pizza | Ramen | Rice | Burgers
+How many alarms do I need? | One | Three | I snooze forever | None
+Tea or coffee? | Tea | Coffee | Both | Neither
+My dream superpower? | Flying | Invisibility | Teleporting | Mind reading
+My favourite season? | Summer | Winter | Spring | Autumn
+What do I do on a free day? | Game | Sleep | Go out | Watch shows
+My phone battery is usually | Fine | Nearly dead | Always charging | Lost
+My biggest fear? | Spiders | Heights | The dark | Being alone
+I would rather live in | A big city | The countryside | By the sea | The mountains
+When I am upset I | Go quiet | Talk it out | Eat | Sleep`;
+const TRUST=`Night owl or early bird? | Night owl | Early bird
+Sweet or salty? | Sweet | Salty
+Call or text? | Text | Call
+Beach or mountains? | Beach | Mountains
+Cats or dogs? | Cats | Dogs
+Plan or wing it? | Wing it | Plan
+Movie or game? | Game | Movie
+Save or spend? | Spend | Save
+Party or stay in? | Stay in | Party
+Forgive fast or hold a grudge? | Forgive fast | Hold a grudge`;
+// One question per screen, then hands the name and picks to done().
+function play(box,questions,label,done){
+  box.innerHTML=`<input maxlength="24" placeholder="Your name" aria-label="Your name"><button>${label}</button>`;
+  let who,answers=[];
+  const step=()=>{
+    const i=answers.length,q=questions[i];
+    if(!q)return done(who,answers).catch(e=>{box.textContent=e.message});
+    box.innerHTML=`<p>${i+1} of ${questions.length}</p><h2>${esc(q.q)}</h2>`+q.options.map(o=>`<button>${esc(o)}</button>`).join('');
+    box.querySelectorAll('button').forEach((b,n)=>b.onclick=()=>{answers.push(q.options[n]);step()});
+  };
+  box.querySelector('button').onclick=()=>{who=box.querySelector('input').value.trim();if(who)step()};
+}
+const until=t=>{const m=Math.max(0,Math.ceil((t-Date.now())/6e4));return `${Math.floor(m/1440)}d ${Math.floor(m/60)%24}h ${m%60}m`};
+function games(p,name){
+  const g=$('#games'),add=(html,cls)=>{const s=document.createElement('section');s.className=cls||'';s.innerHTML=html;g.append(s);return s};
+  if(p.questions.length){
+    const s=add(`<h2>Fake friend test: are you real with ${esc(p.name)}?</h2><div class="game"></div><div class="scores">${board(p.board)}</div>`);
+    play(s.querySelector('.game'),p.questions,'Take the test',async(who,answers)=>{
+      const r=await api('quiz/'+name,{who,answers});
+      s.querySelector('.game').innerHTML=`<p class="stamp">${r.verdict}</p><h2>${r.score}/${r.total}</h2><p>${esc(r.message)}</p><p>${r.right.map((ok,i)=>(i+1)+(ok?' ✅':' ❌')).join('  ')}</p>`;
+      s.querySelector('.scores').innerHTML=board(r.board);
+    });
+  }
+  if(p.vault.length){
+    const s=add(`<h2>🔐 ${esc(p.name)}'s trust vault</h2><p>Get ${Math.ceil(p.vault.length*.9)} of ${p.vault.length} right to read the secret. 3 tries per name.</p><div class="game"></div><div class="scores">${board(p.tries)}</div>`);
+    play(s.querySelector('.game'),p.vault,'Try to open it',async(who,answers)=>{
+      const r=await api('vault/'+name,{who,answers});
+      s.querySelector('.game').innerHTML=`<h2>${r.open?'🔓 Vault opened':'🔒 Still locked'}</h2><p>${'🟩'.repeat(r.score)+'⬛'.repeat(r.total-r.score)}</p><p>${esc(r.open?r.secret||'There is no secret inside.':r.score+' of '+r.total+' locks opened.')}</p>`;
+      s.querySelector('.scores').innerHTML=board(r.tries);
+    });
+  }
+  if(p.opens){
+    const open=p.opens<=Date.now();
+    const s=add(`<h2>🚀 Space messages</h2><div>${p.stickers.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`+(open?`<p>The capsule has landed. ${esc(p.name)} can read it now.</p>`:`<p>${p.stickers.length} floating. Sealed until ${new Date(p.opens).toLocaleString()} (${until(p.opens)} left).</p><form><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" placeholder="A memory, wish or prediction" required></textarea><input name="song" type="url" placeholder="Song link (optional)"><select name="sticker">${['⭐','🚀','🪐','🌙','☄️','👽','💌','🫂'].map(x=>`<option>${x}</option>`).join('')}</select><button>Launch message</button></form>`),'space');
+    const f=s.querySelector('form');
+    if(f)f.onsubmit=async e=>{e.preventDefault();try{await api('capsule/'+name,Object.fromEntries(new FormData(f)));const v=document.createElement('span');v.textContent=f.sticker.value;s.querySelector('div').append(v);f.reset();alert('Launched into space.')}catch(x){alert(x.message)}};
+  }
+}
+const lines=list=>esc(list.map(q=>[q.q,...q.a].join(' | ')).join('\n'));
+const local=t=>t?new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
+const picks=(title,list,qs)=>`<h2>${title}</h2>`+(list.map(e=>`<div class="msg"><details><summary>${esc(e.who)}: ${e.score}/${e.total}</summary>${(e.picks||[]).map((a,i)=>`<p>${esc(qs[i]?.q)}<br>${esc(a)} ${a===qs[i]?.a[0]?'✅':'❌'}</p>`).join('')}</details><button data-del="${e.id}">Remove</button></div>`).join('')||'<p>Nobody has played yet.</p>');
+
 async function visit(name){
-  const p=await api('page/'+name);theme(p.theme);
-  app.innerHTML=head(p)+p.links.map(l=>`<a class="link" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">${esc(l.label||l.url)}</a>`).join('')
-  +(p.hasQuiz?`<section><h2>How well do you know ${esc(p.name)}?</h2><form id="quiz"><input name="who" maxlength="24" placeholder="Your name" required>${p.questions.map((q,i)=>`<label>${esc(q.q)}<select name="q${i}" required><option value="">Pick one</option>${q.options.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>`).join('')}<button>Check my score</button></form><div id="result"></div><div id="board">${board(p.board)}</div></section>`:'')
-  +`<section><h2>Leave ${esc(p.name)} a message</h2><form id="note"><input name="from" maxlength="30" placeholder="Your name (leave empty to stay anonymous)"><textarea name="text" maxlength="500" rows="3" placeholder="Your message" required></textarea><button>Send message</button></form></section><p class="center">${p.views} views · <a href="#">Make your own page</a></p>`;
+  const p=await api('page/'+name);look(p);const songs=p.songs||[];
+  app.innerHTML=head(p)+(songs.length?'<section><b id="song"></b><button id="play">Play</button><button id="next">Next song</button></section>':'')+(p.spotify?`<iframe title="Spotify" allow="encrypted-media" src="${esc(p.spotify.replace('.com/','.com/embed/'))}"></iframe>`:'')+p.links.map(l=>`<a class="link" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">${esc(l.label||l.url)}</a>`).join('')
+  +'<div id="games"></div>'
+  +`<section><h2>Leave ${esc(p.name)} a message</h2><form id="note"><input name="from" maxlength="30" placeholder="Your name (leave empty to stay anonymous)"><textarea name="text" maxlength="500" rows="3" placeholder="Your message" required></textarea><button>Send message</button></form></section><p class="center">${p.views} views · <a href="/">Make your own page</a></p><button id="share">Share this profile</button><button id="enter">Click to enter</button>`;
+  share($('#share'),p.name,name);
+  $('#enter').onclick=()=>{$('#enter').remove();if(songs.length)player(songs)};
+  const hero=$('.hero');hero.onpointermove=e=>{const r=hero.getBoundingClientRect();hero.style.transform=`perspective(700px) rotateY(${(e.clientX-r.x)/r.width*8-4}deg) rotateX(${4-(e.clientY-r.y)/r.height*8}deg)`};hero.onpointerleave=()=>hero.style.transform='';
   if(p.banner)banner($('canvas'),p);
-  if(p.hasQuiz)on('#quiz','submit',async e=>{
-    const f=new FormData(e.target),r=await api('quiz/'+name,{who:f.get('who'),answers:p.questions.map((_,i)=>f.get('q'+i))});
-    e.target.remove();$('#result').innerHTML=`<h2>${r.score}/${r.total}</h2><p>${esc(r.message)}</p>`;$('#board').innerHTML=board(r.board);
-  });
+  games(p,name);
   on('#note','submit',async e=>{await api('message/'+name,Object.fromEntries(new FormData(e.target)));e.target.reset();alert('Message sent.')});
 }
 
 function auth(){
   theme('midnight');
   app.innerHTML=`<h1>nex.gust</h1><p>Your links, a quiz for your friends and a private message box, on one page.</p><section><form><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><button value="login">Log in</button><button value="signup">Create account</button><p id="err" role="alert"></p></form></section>`;
-  if(location.protocol==='file:')$('#err').textContent='This file was opened directly. Run "node server.js" and open http://localhost:3000 instead.';
+  if(location.protocol==='file:')$('#err').textContent="Open the deployed site, not this file.";
   on('form','submit',async e=>{$('#err').textContent='';const d=await api(e.submitter.value,Object.fromEntries(new FormData(e.target)));keep(d.token);route()});
 }
 
 async function edit(){
   let d;try{d=await api('me')}catch(x){if(x.message==='Log in first.')keep('');auth();$('#err').textContent=x.message;return}
-  const p=d.page;theme(p.theme);
+  const p=d.page;p.songs||=[];
   const opts=(list,v)=>list.map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${n}</option>`).join('');
-  app.innerHTML=`<h1>Edit your page</h1><p><a href="#/u/${d.user}">View my page</a> (share that address with friends)</p><div id="preview"></div>
+  app.innerHTML=`<h1>Edit your page</h1><p><a href="/${d.user}">View my page</a></p><button id="share">Share my profile</button><div id="preview"></div>
   <section><form id="f">
   <label>Display name<input name="name" value="${esc(p.name)}"></label><label>Bio<textarea name="bio">${esc(p.bio)}</textarea></label>
   <label>Links, one per line as Label | https://address<textarea name="links" rows="3">${esc(p.links.map(l=>l.label+' | '+l.url).join('\n'))}</textarea></label>
   <label>Theme<select name="theme">${opts([['midnight','Midnight'],['sakura','Sakura'],['forest','Forest'],['ocean','Ocean'],['paper','Paper']],p.theme)}</select></label>
+  <label>Effect<select name="effect">${opts([['none','None'],['snow','Snow'],['rain','Rain'],['stars','Twinkling stars'],['fireflies','Fireflies'],['petals','Petals']],p.effect||'none')}</select></label>
+  <label>Accent colour<input type="color" name="accent" value="${p.accent||'#ffb84d'}"></label>
+  <label>Background picture<input type="file" accept="image/*" id="background"></label>
+  <label>Spotify playlist, album or song link<input name="spotify" value="${esc(p.spotify||'')}"></label>
+  <label>Looping songs (up to 5), from Audius as used by <a href="https://nex-instant.edgeone.dev/" target="_blank" rel="noopener">nex.instant</a><input id="q" placeholder="Search a song or artist"></label>
+  <button type="button" id="find">Search songs</button><div id="found"></div><div id="chosen"></div>
   <label>Profile picture<input type="file" accept="image/*" id="avatar"></label><label>Banner<input type="file" accept="image/*" id="banner"></label>
   <label>Banner motion<select name="motion">${opts([['off','Off'],['wave','Waving flag'],['sway','Gentle sway'],['gust','Gusts when hovered']],p.motion)}</select></label>
   <label>Wind direction (0° is rightwards, 90° is down)<input type="range" name="angle" min="0" max="360" value="${p.angle}"></label>
   <label>Wind strength<input type="range" name="power" min="1" max="20" value="${p.power}"></label>
-  <label>Quiz, one question per line: Question | right answer | wrong | wrong<textarea name="quiz" rows="6" placeholder="My favourite food? | Ramen | Pizza | Salad">${esc(d.quiz.map(q=>[q.q,...q.a].join(' | ')).join('\n'))}</textarea></label>
-  <p>Changing the quiz clears its leaderboard.</p><button>Save page</button></form></section>
-  <section><h2>Messages for you</h2>${d.inbox.map(m=>`<div class="msg"><b>${esc(m.from||'Anonymous')}</b> · ${new Date(m.at).toLocaleDateString()}<br>${esc(m.text)}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>No messages yet. Share your page to get some.</p>'}</section><button id="out">Log out</button>`;
+  <button type="button" data-fill="quiz">Add 10 starter questions</button><label>Fake friend test, one question per line: Question | right answer | wrong | wrong<textarea name="quiz" rows="6" placeholder="My favourite food? | Ramen | Pizza | Salad">${lines(d.quiz)}</textarea></label>
+  <button type="button" data-fill="vault">Add 10 this-or-that questions</button><label>Trust vault: Question | your answer | other choice<textarea name="vault" rows="6">${lines(d.vault)}</textarea></label>
+  <label>Secret inside the vault<textarea name="secret" maxlength="500">${esc(d.secret)}</textarea></label>
+  <label>Space messages open on (leave empty to turn off)<input type="datetime-local" name="opens" value="${local(d.opens)}"></label>
+  <p>Changing questions clears those scores. The opening date locks once a message is inside.</p><button>Save page</button></form></section>
+  <section><h2>Messages for you</h2>${d.inbox.map(m=>`<div class="msg"><b>${esc(m.from||'Anonymous')}</b> · ${new Date(m.at).toLocaleDateString()}<br>${esc(m.text)}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>No messages yet. Share your page to get some.</p>'}</section><section><h2>🚀 Space messages</h2>${d.sealedCount?`<p>${d.sealedCount} sealed. ${until(d.opens)} to go.</p>`:d.capsule.map(m=>`<div class="msg"><b>${esc(m.sticker)} ${esc(m.from||'Anonymous')}</b><br>${esc(m.text)}${m.song?`<br><a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>Nothing inside yet.</p>'}</section>
+  <section>${picks('Friend test results',d.board,d.quiz)}${picks('Vault attempts',d.tries,d.vault)}</section><button id="out">Log out</button>`;
   const f=$('#f');
-  const preview=()=>{for(const k of ['name','bio','theme','motion','angle','power'])p[k]=f.elements[k].value;theme(p.theme);$('#preview').innerHTML=head(p);if(p.banner)banner($('#preview canvas'),p)};
+  app.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const t=f.elements[b.dataset.fill];t.value=[t.value.trim(),b.dataset.fill==='quiz'?FRIEND:TRUST].filter(Boolean).join('\n')});
+  const preview=()=>{for(const k of ['name','bio','theme','motion','angle','power','effect','spotify'])p[k]=f.elements[k].value;look(p);$('#preview').innerHTML=head(p);if(p.banner)banner($('#preview canvas'),p)};
   preview();
-  f.addEventListener('change',async e=>{try{if(e.target.type==='file'&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],e.target.id==='avatar'?300:1200);preview()}catch(x){alert(x.message)}});
+  f.elements.accent.oninput=e=>{p.accent=e.target.value;look(p)};
+  share($('#share'),p.name,d.user);
+  const chosen=()=>{$('#chosen').innerHTML=p.songs.map((s,i)=>`<div class="msg">${esc(s.title)}<button type="button" data-i="${i}">Remove</button></div>`).join('');$('#chosen').querySelectorAll('button').forEach(b=>b.onclick=()=>{p.songs.splice(b.dataset.i,1);chosen()})};chosen();
+  const find=async()=>{
+    const out=$('#found'),q=$('#q').value.trim();if(!q)return;out.textContent='Searching…';
+    try{
+      const list=(await(await fetch(AUDIUS+'search?app_name=nexgust&query='+encodeURIComponent(q))).json()).data.slice(0,6).map(t=>({id:t.id,title:t.title+' by '+t.user.name}));
+      out.innerHTML=list.map((s,i)=>`<button type="button" data-i="${i}">Add ${esc(s.title)}</button>`).join('')||'No songs found.';
+      out.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(p.songs.length>=5)return alert('You already have 5 songs.');p.songs.push(list[b.dataset.i]);b.remove();chosen()});
+    }catch{out.textContent='Song search did not respond. Try again.'}
+  };
+  $('#find').onclick=find;$('#q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}};
+  f.addEventListener('change',async e=>{try{if(e.target.type==='file'&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],e.target.id==='avatar'?300:e.target.id==='background'?1600:1200);preview()}catch(x){alert(x.message)}});
   on('#f','submit',async()=>{
-    const lines=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
-    await api('me',{...p,links:lines('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:lines('quiz').map(([q,...a])=>({q,a}))},'PUT');
+    const rows=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
+    await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:rows('quiz').map(([q,...a])=>({q,a})),vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
     alert('Page saved.');edit();
   });
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
@@ -121,9 +258,9 @@ async function edit(){
 }
 
 function route(){
-  const m=location.hash.match(/^#\/u\/([a-z0-9_]+)$/);
-  if(m)visit(m[1]).catch(e=>app.innerHTML=`<h1>${esc(e.message)}</h1><a href="#">Go home</a>`);
+  const m=location.pathname.match(/^\/([a-z0-9_.]{3,20})$/);
+  if(m)visit(m[1]).catch(e=>app.innerHTML=`<h1>${esc(e.message)}</h1><a href="/">Go home</a>`);
   else token?edit():auth();
 }
-onhashchange=route;route();
+route();
 </script></body></html>
