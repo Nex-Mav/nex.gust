@@ -7,6 +7,10 @@ const str = (v, n) => String(v ?? '').trim().slice(0, n);
 const hash = (p, salt) => crypto.scryptSync(p, salt, 32).toString('hex');
 const image = v => /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '') && v.length < 1.5e6 ? v : '';
 
+const slug = (v, d) => /^[a-z0-9-]{1,24}$/.test(v) ? v : d;
+// Free space for future settings from index.html: any small object.
+const extra = v => v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 20000 ? v : {};
+
 const RESULTS = {
   high: ['You know {n} so well they wanna give you a hug.', '{n} is wondering if you read their diary.', 'Certified best friend. {n} owes you snacks.', 'You and {n} basically share one brain.', '{n} would pick you for their team first.', 'Scary good. {n} has no secrets from you.', 'Matching bracelets with {n} are overdue.'],
   mid: ['Solid friend, but {n} still has some lore for you.', '{n} says: nice try, hang out more.', 'You know {n} about as well as their favourite barista.', 'Halfway to bestie. {n} is rooting for you.', '{n} is giving you a polite thumbs up.', 'Not bad. A sleepover with {n} would fix this.'],
@@ -40,13 +44,13 @@ function api(kv, method, parts, b, token, ip) {
   const [route, name] = parts;
   const me = /^[0-9a-f]{32}$/.test(token) ? kv.get('s:' + token) : null;
   // Images live under their own keys so no stored value gets too large.
-  const load = n => { const u = kv.get('u:' + n); if (u) { u.page.avatar = kv.get('a:' + n) || ''; u.page.banner = kv.get('b:' + n) || ''; } return u; };
-  const store = (n, u) => kv.put('u:' + n, { ...u, page: { ...u.page, avatar: '', banner: '' } });
+  const load = n => { const u = kv.get('u:' + n); if (u) { u.page.avatar = kv.get('a:' + n) || ''; u.page.banner = kv.get('b:' + n) || ''; u.page.background = kv.get('g:' + n) || ''; } return u; };
+  const store = (n, u) => kv.put('u:' + n, { ...u, page: { ...u.page, avatar: '', banner: '', background: '' } });
 
   if (method === 'POST' && (route === 'signup' || route === 'login')) {
     if (limited('auth' + ip, 10)) fail(429, 'Too many tries. Wait a minute.');
     const n = str(b.user, 20).toLowerCase(), p = String(b.pass || '');
-    if (!/^[a-z0-9_]{3,20}$/.test(n)) fail(400, 'Username: 3-20 letters, numbers or _');
+    if (!/^[a-z0-9_.]{3,20}$/.test(n) || n === 'api') fail(400, 'Username: 3-20 letters, numbers, _ or .');
     if (route === 'signup') {
       if (kv.get('u:' + n)) fail(409, 'That username is taken.');
       if (p.length < 8) fail(400, 'Password needs 8+ characters.');
@@ -64,23 +68,30 @@ function api(kv, method, parts, b, token, ip) {
     if (method === 'PUT') {
       const links = (Array.isArray(b.links) ? b.links : []).slice(0, 12)
         .map(l => ({ label: str(l.label, 30), url: str(l.url, 300) })).filter(l => /^https?:\/\//i.test(l.url));
-      u.page = { name: str(b.name, 30) || me, bio: str(b.bio, 300), links,
-        theme: ['midnight', 'sakura', 'forest', 'ocean', 'paper'].includes(b.theme) ? b.theme : 'midnight',
+      const songs = (Array.isArray(b.songs) ? b.songs : []).filter(x => /^[A-Za-z0-9]{1,20}$/.test(x?.id)).slice(0, 5).map(x => ({ id: x.id, title: str(x.title, 80) }));
+      const sp = String(b.spotify || '').match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track)\/([A-Za-z0-9]+)/);
+      u.page = { songs, spotify: sp ? `https://open.spotify.com/${sp[1]}/${sp[2]}` : '', background: image(b.background),
+        effect: slug(b.effect, 'none'),
+        accent: /^#[0-9a-f]{6}$/i.test(b.accent) ? b.accent : '',
+        name: str(b.name, 30) || me, bio: str(b.bio, 300), links,
+        theme: slug(b.theme, 'midnight'),
         avatar: image(b.avatar), banner: image(b.banner),
-        motion: ['off', 'wave', 'sway', 'gust'].includes(b.motion) ? b.motion : 'off',
+        motion: slug(b.motion, 'off'),
+        extra: extra(b.extra),
         angle: Math.min(360, Math.max(0, +b.angle || 0)), power: Math.min(20, Math.max(1, +b.power || 8)) };
       const quiz = (Array.isArray(b.quiz) ? b.quiz : []).slice(0, 20)
         .map(q => ({ q: str(q.q, 150), a: [...new Set((Array.isArray(q.a) ? q.a : []).map(x => str(x, 80)).filter(Boolean))].slice(0, 5) }))
         .filter(q => q.q && q.a.length > 1);
       if (JSON.stringify(quiz) !== JSON.stringify(u.quiz)) { u.quiz = quiz; u.board = []; }
-      kv.put('a:' + me, u.page.avatar); kv.put('b:' + me, u.page.banner); store(me, u);
+      kv.put('a:' + me, u.page.avatar); kv.put('b:' + me, u.page.banner); kv.put('g:' + me, u.page.background); store(me, u);
     }
     if (method === 'DELETE') { u.inbox = u.inbox.filter(m => m.id !== name); store(me, u); }
     return { user: me, page: u.page, quiz: u.quiz, inbox: u.inbox };
   }
 
-  const u = /^[a-z0-9_]{3,20}$/.test(name || '') ? load(name) : null;
+  const u = /^[a-z0-9_.]{3,20}$/.test(name || '') ? load(name) : null;
   if (!u) fail(404, 'No page with that name.');
+  if (method === 'GET' && route === 'name') return { name: u.page.name };
   if (method === 'GET' && route === 'page') { u.views++; store(name, u); return publicPage(name, u); }
   if (method === 'POST' && route === 'message') {
     if (limited('msg' + ip, 5)) fail(429, 'Slow down a little.');
@@ -121,8 +132,19 @@ export class Store extends DurableObject {
 }
 
 export default {
-  fetch(req, env) {
-    if (!new URL(req.url).pathname.startsWith('/api/')) return new Response(page, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-    return env.STORE.get(env.STORE.idFromName('main')).fetch(req);
+  async fetch(req, env) {
+    const url = new URL(req.url), store = env.STORE.get(env.STORE.idFromName('main'));
+    if (url.pathname.startsWith('/api/')) return store.fetch(req);
+    let html = page;
+    // Link previews (Discord and so on) get the profile owner's name.
+    const m = url.pathname.match(/^\/([a-z0-9_.]{3,20})$/);
+    if (m) {
+      const r = await store.fetch(new Request(url.origin + '/api/name/' + m[1]));
+      if (r.ok) {
+        const title = `${(await r.json()).name} made a website for their profile!`.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+        html = html.replace('<title>nex.gust</title>', () => `<title>${title}</title><meta property="og:title" content="${title}"><meta property="og:url" content="${url.origin}/${m[1]}"><meta property="og:description" content="Take their quiz and leave them a message.">`);
+      }
+    }
+    return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   }
 };
