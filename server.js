@@ -264,8 +264,8 @@ export class Store extends DurableObject {
       if (p.length < 8) fail(400, 'The new password needs 8+ characters.');
       if (p !== b.again) fail(400, 'The two new passwords do not match.');
       kv.put('u:' + n, { ...u, salt, pw: hash(p, salt) });
-      // Sign out every other device.
-      for (const [key, who] of [...kv.list({ prefix: 's:' })]) if (who === n && key !== 's:' + t) kv.delete(key);
+      // Sign out every device, including this one.
+      for (const [key, who] of [...kv.list({ prefix: 's:' })]) if (who === n) kv.delete(key);
       return { ok: true };
     }
     if (route === 'email') {
