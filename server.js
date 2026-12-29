@@ -149,6 +149,24 @@ function api(kv, method, parts, b, token, ip) {
   const u = /^[a-z0-9_.]{3,20}$/.test(name || '') ? load(name) : null;
   if (!u) fail(404, 'No page with that name.');
   if (method === 'GET' && route === 'name') return { name: u.page.name };
+  if (route === 'stats' && me === name) return kv.get('st:' + name) || {};
+  // Only totals are kept: views per day, countries, referring sites and link clicks.
+  if (method === 'POST' && route === 'stat') {
+    if (limited('stat' + ip, 30)) fail(429, 'Slow down.');
+    const s = kv.get('st:' + name) || { days: {}, cc: {}, ref: {}, links: {} }, today = new Date().toISOString().slice(0, 10);
+    const add = (o, k) => { if (k && (Object.hasOwn(o, k) || Object.keys(o).length < 60)) o[k] = (Object.hasOwn(o, k) ? o[k] : 0) + 1; };
+    if (b.link) {
+      const known = [...u.page.links.map(l => l.url), ...Object.values(u.page.extra?.socials || {})];
+      if (known.includes(b.link)) add(s.links, b.link);
+    } else {
+      const seen = `seen:${name}:${today}:${digest((kv.get('salt') || '') + ip)}`;
+      if (kv.get(seen)) return { ok: true };
+      kv.put(seen, 1); add(s.days, today); add(s.cc, str(b.cc, 2)); add(s.ref, str(b.ref, 60).replace(/[^a-z0-9.-]/gi, '') || 'direct');
+      for (const d of Object.keys(s.days).sort().slice(0, -30)) delete s.days[d];
+    }
+    kv.put('st:' + name, s);
+    return { ok: true };
+  }
   if (method === 'GET' && route === 'peek' && me === name) return publicPage(name, u);
   if (method === 'GET' && route === 'page') { let salt = kv.get('salt'); if (!salt) kv.put('salt', salt = id());
     // One view per visitor: only a salted hash of the address is kept.
@@ -250,7 +268,7 @@ export class Store extends DurableObject {
       if (u.page.name === old) u.page.name = n;
       const move = (from, to) => { const v = kv.get(from); if (v !== undefined) { kv.put(to, v); kv.delete(from); } };
       kv.put('u:' + n, u); kv.delete('u:' + old);
-      for (const p of ['a:', 'b:', 'g:']) move(p + old, p + n);
+      for (const p of ['a:', 'b:', 'g:', 'st:']) move(p + old, p + n);
       for (const p of ['au:', 'qi:', 'seen:']) for (const [k] of [...kv.list({ prefix: p + old + ':' })]) move(k, p + n + k.slice((p + old).length));
       for (const p of ['s:', 'o:']) for (const [k, who] of [...kv.list({ prefix: p })]) if (who === old) kv.put(k, n);
       return { user: n };
@@ -347,7 +365,7 @@ export class Store extends DurableObject {
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
       if (req.method === 'POST' && ['ticket', 'claim', 'rename', 'password', 'email', 'forgot', 'reset'].includes(parts[0]))
         return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
-      return reply(200, api(this.ctx.storage.kv, req.method, parts, JSON.parse(raw || '{}') || {},
+      return reply(200, api(this.ctx.storage.kv, req.method, parts, { ...JSON.parse(raw || '{}'), ...(parts[0] === 'stat' && { cc: req.headers.get('CF-IPCountry') }) },
         req.headers.get('Authorization') || '', req.headers.get('CF-Connecting-IP') || 'local'));
     } catch (e) {
       if (!e.code) console.error(e);
