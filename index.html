@@ -91,6 +91,9 @@ main.wide section,main.wide .hero,main.wide .tile{background:color-mix(in srgb,v
 [data-userfx=typing] .hero h1{width:fit-content;max-width:100%;margin-inline:auto;overflow:hidden;white-space:nowrap;animation:type 2.4s steps(20) infinite alternate}
 @keyframes shine{to{background-position:-300% 0}}@keyframes hue{to{filter:hue-rotate(360deg)}}@keyframes type{from{clip-path:inset(0 100% 0 0)}60%,to{clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){.hero h1{animation:none!important}}
+.qimg{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px}.sw input[data-k=a]{width:100%;flex:1}.who{display:flex;gap:16px;flex-wrap:wrap}
+#peek{position:fixed;right:0;top:50%;translate:0 -50%;width:36px;height:64px;border-radius:18px 0 0 18px;font-size:1.6rem;z-index:6;padding:0}#peek.open{right:min(420px,calc(100vw - 36px))}
+#side{position:fixed;top:0;bottom:0;right:0;width:min(420px,calc(100vw - 36px));z-index:6;background:var(--bg);border-left:1px solid color-mix(in srgb,var(--text) 25%,transparent)}#side iframe{height:100%;border-radius:0}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -230,13 +233,14 @@ function play(box,questions,label,done){
   const step=()=>{
     const i=answers.length,q=questions[i];
     if(!q)return done(who,answers).catch(e=>{box.textContent=e.message});
-    box.innerHTML=`<p>${i+1} of ${questions.length}</p><h2>${esc(q.q)}</h2>`+q.options.map(o=>`<button>${esc(o)}</button>`).join('');
+    box.innerHTML=`<p>${i+1} of ${questions.length}</p>${q.src?`<img class="qimg" alt="" src="${esc(q.src)}">`:''}<h2>${esc(q.q)}</h2>`+q.options.map(o=>`<button>${esc(o)}</button>`).join('');
     box.querySelectorAll('button').forEach((b,n)=>b.onclick=()=>{answers.push(q.options[n]);step()});
   };
   box.querySelector('button').onclick=()=>{who=box.querySelector('input').value.trim();if(who)step()};
 }
 const until=t=>{const m=Math.max(0,Math.ceil((t-Date.now())/6e4));return `${Math.floor(m/1440)}d ${Math.floor(m/60)%24}h ${m%60}m`};
 function games(p,name){
+  p.questions.forEach(q=>q.src=q.img?`/api/qimg/${name}/${q.img}`:'');
   const g=$('#games'),add=(html,cls)=>{const s=document.createElement('section');s.className=cls||'';s.innerHTML=html;g.append(s);return s};
   if(p.questions.length){
     const s=add(`<h2>Fake friend test: are you real with ${esc(p.name)}?</h2><div class="game"></div><div class="scores">${board(p.board)}</div>`);
@@ -263,6 +267,45 @@ function games(p,name){
     const f=s.querySelector('form');
     if(f)f.onsubmit=async e=>{e.preventDefault();try{await api('capsule/'+name,Object.fromEntries(new FormData(f)));const v=document.createElement('span');v.textContent=f.sticker.value;s.querySelector('div').append(v);f.reset();alert('Launched into space.')}catch(x){alert(x.message)}};
   }
+}
+function builder(d){
+  onhashchange=null;app.className='';document.title='Create quiz | nex.gust by Nexero';scrollTo(0,0);
+  const blank=()=>({q:'',img:'',tf:false,a:['','','',''],c:0});
+  const qs=d.quiz.map(q=>{const tf=!!q.tf;return {q:q.q,img:q.img||'',tf,a:tf?['','','','']:[0,1,2,3].map(i=>q.a[i]||''),c:tf&&q.a[0]==='False'?1:0}});
+  if(!qs.length)qs.push(blank());
+  app.innerHTML=`<button id="back">‹ Back</button><h1>Create your quiz</h1><button id="starter">Add 10 starter questions</button><div id="list"></div><button id="plus" aria-label="Add question">+ Add question</button><button id="done">Save quiz</button><p id="err" role="alert"></p>`;
+  const draw=()=>{
+    $('#list').innerHTML=qs.map((q,n)=>`<section data-n="${n}"><h2>Question ${n+1}</h2>
+      ${q.img?`<img class="qimg" alt="" src="/api/qimg/${d.user}/${esc(q.img)}">`:''}
+      <label class="file">${ic('add-circle')}<span>${q.img?'Change':'Upload'} image (optional)</span><input type="file" accept="image/*" data-k="img"></label>
+      <input data-k="q" maxlength="150" placeholder="Your question" value="${esc(q.q)}">
+      <select data-k="tf"><option value="">Multiple choice</option><option value="1"${q.tf?' selected':''}>True or false</option></select>
+      <p>Tick the correct answer.</p>${(q.tf?['True','False']:q.a).map((a,i)=>`<label class="sw"><input type="radio" name="c${n}" data-k="c" value="${i}"${q.c===i?' checked':''} aria-label="Answer ${i+1} is correct">${q.tf?a:`<input data-k="a" data-i="${i}" maxlength="80" placeholder="Answer ${i+1}${i>1?' (optional)':''}" value="${esc(a)}">`}</label>`).join('')}
+      <button data-k="del">Remove question</button></section>`).join('');
+    $('#plus').disabled=qs.length>=50;$('#plus').textContent=qs.length>=50?'50 question limit reached':`+ Add question (${qs.length}/50)`;
+  };
+  draw();
+  const at=e=>qs[e.target.closest('section').dataset.n];
+  $('#list').oninput=e=>{const k=e.target.dataset.k,q=at(e);if(k==='q')q.q=e.target.value;if(k==='a')q.a[e.target.dataset.i]=e.target.value;if(k==='c')q.c=+e.target.value};
+  $('#list').onchange=async e=>{const k=e.target.dataset.k,q=at(e);
+    if(k==='tf'){q.tf=!!e.target.value;q.c=0;draw()}
+    if(k==='img'&&e.target.files[0])try{q.img=(await api('qimg',{data:await shrink(e.target.files[0],[800,450])})).id;draw()}catch(x){alert(x.message)}};
+  $('#list').onclick=e=>{if(e.target.dataset.k==='del'){qs.splice(e.target.closest('section').dataset.n,1);draw()}};
+  $('#plus').onclick=()=>{qs.push(blank());draw();$('#list').lastElementChild.scrollIntoView({behavior:'smooth'})};
+  $('#starter').onclick=()=>{FRIEND.split('\n').forEach(l=>{const [q,...a]=l.split(' | ');if(qs.length<50)qs.push({q,img:'',tf:false,a:[0,1,2,3].map(i=>a[i]||''),c:0})});if(!qs[0].q)qs.shift();draw()};
+  const leave=()=>{history.replaceState(null,'','/#games');edit()};
+  $('#back').onclick=leave;
+  $('#done').onclick=async()=>{
+    const quiz=[];
+    for(const [n,q] of qs.entries()){
+      if(!q.q.trim()&&!q.img&&q.a.every(a=>!a.trim()))continue;
+      const right=q.tf?['True','False'][q.c]:q.a[q.c].trim();
+      const a=q.tf?[right,q.c?'True':'False']:[right,...q.a.filter((_,i)=>i!==q.c).map(s=>s.trim()).filter(Boolean)];
+      if(!q.q.trim()||!right||new Set(a).size<2)return $('#err').textContent=`Question ${n+1} needs a question, a ticked answer and at least two different answers.`;
+      quiz.push({q:q.q,img:q.img,tf:q.tf,a});
+    }
+    try{await api('me',{...d.page,quiz,vault:d.vault,secret:d.secret,opens:d.opens},'PUT');alert('Quiz saved.');leave()}catch(x){$('#err').textContent=x.message}
+  };
 }
 const lines=list=>esc(list.map(q=>[q.q,...q.a].join(' | ')).join('\n'));
 const local=t=>t?new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
@@ -294,7 +337,7 @@ function ic(n,cls=''){
 const chip=t=>{const k=t.toLowerCase()==='twitter'?'x':t.toLowerCase();return (BRANDS.includes(k)?ic(k)+' ':'')+esc(t)};
 
 async function visit(name){
-  const p=await api('page/'+name),x=p.extra||{},songs=[...(x.audio?[{title:'Profile audio',url:`/api/audio/${name}?v=${+x.audio}`}]:[]),...(p.songs||[])];look(p);
+  const p=await api((location.search==='?preview'?'peek/':'page/')+name),x=p.extra||{},songs=[...(x.audio?[{title:'Profile audio',url:`/api/audio/${name}?v=${+x.audio}`}]:[]),...(p.songs||[])];look(p);
   document.title=`${p.name}'s profile | nex.gust by Nexero`;
   const views=`<p class="views">${ic('eye')}${p.views} ${p.views===1?'view':'views'}</p>`;
   app.className='wide';
@@ -311,6 +354,12 @@ async function visit(name){
   <div id="enter"><section class="center"><h2>${esc(p.name)}</h2><button id="go">Click to enter</button>${p.background?sliders(x):''}</section></div>`;
   if(p.banner)banner($('canvas'),p);
   games(p,name);
+  app.querySelectorAll('[name=from]').forEach((i,n)=>{
+    i.hidden=true;i.placeholder='Your name';
+    i.insertAdjacentHTML('beforebegin',`<div class="who"><label class="sw"><input type="radio" name="anon${n}" value="1" checked>Stay anonymous</label><label class="sw"><input type="radio" name="anon${n}" value="0">Show my name</label></div>`);
+    i.previousElementSibling.onchange=e=>{const show=e.target.value==='0';i.hidden=!show;i.required=show;if(!show)i.value=''};
+    i.form.addEventListener('reset',()=>{i.hidden=true;i.required=false});
+  });
   if(!$('#games').children.length)$('#games').innerHTML='<section>No quiz here yet.</section>';
   const show=()=>{const t=['quiz','messages','stats'].includes(location.hash.slice(1))?location.hash.slice(1):'profile';
     app.querySelectorAll('.pane').forEach(e=>e.classList.toggle('on',e.dataset.tab===t));
@@ -394,7 +443,7 @@ async function edit(){
   <label>Banner motion<select name="motion">${opts([['off','Off'],['wave','Waving flag'],['sway','Gentle sway'],['gust','Gusts when hovered']],p.motion)}</select></label>
   <label>Wind direction (0° is rightwards, 90° is down)<input type="range" name="angle" min="0" max="360" value="${p.angle}"></label>
   <label>Wind strength<input type="range" name="power" min="1" max="20" value="${p.power}"></label>
-  <button type="button" data-fill="quiz">Add 10 starter questions</button><label>Fake friend test, one question per line: Question | right answer | wrong | wrong<textarea name="quiz" rows="6" placeholder="My favourite food? | Ramen | Pizza | Salad">${lines(d.quiz)}</textarea></label>
+  <div data-p="games"><button type="button" id="make">Create quiz</button><p>${d.quiz.length} of 50 questions saved. Save any other changes before opening.</p></div>
   <button type="button" data-fill="vault">Add 10 this-or-that questions</button><label>Trust vault: Question | your answer | other choice<textarea name="vault" rows="6">${lines(d.vault)}</textarea></label>
   <label>Secret inside the vault<textarea name="secret" maxlength="500">${esc(d.secret)}</textarea></label>
   <label>Space messages open on (leave empty to turn off)<input type="datetime-local" name="opens" value="${local(d.opens)}"></label>
@@ -433,7 +482,7 @@ async function edit(){
     if(SIZES[e.target.id]&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],SIZES[e.target.id]);preview()}catch(x){alert(x.message)}});
   on('#f','submit',async()=>{
     const rows=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
-    await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:rows('quiz').map(([q,...a])=>({q,a})),vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
+    await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:d.quiz,vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
     alert('Page saved.');edit();
   });
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
@@ -445,6 +494,9 @@ async function edit(){
     const r=new FileReader();r.onload=async()=>{try{await api('audio/'+d.user,{data:r.result});x.audio=Date.now();alert('Audio uploaded. Press Save page.')}catch(err){alert(err.message)}};r.readAsDataURL(file)};
   $('#cur').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(i,0,0,32,32);x.cursor=c.toDataURL('image/png');look(p)};i.src=URL.createObjectURL(file)};
   // Arrange the Customize page into its four groups.
+  $('#make').onclick=()=>builder(d);
+  app.insertAdjacentHTML('beforeend',`<button id="peek" aria-label="Preview my page">‹</button><aside id="side" hidden><iframe title="Page preview"></iframe></aside>`);
+  $('#peek').onclick=()=>{const s=$('#side');s.hidden=!s.hidden;$('#peek').textContent=s.hidden?'‹':'›';$('#peek').classList.toggle('open',!s.hidden);if(!s.hidden)s.firstChild.src='/'+d.user+'?preview'};
   const save=f.querySelector('button:not([type])');
   [['Assets uploader',['#background','#au','#avatar','#cur','#banner']],
    ['General customization',['[name=about]','[name=effect]','[name=userfx]','[name=glowName]','[name=glowSocial]','[name=opacity]','[name=pblur]','[name=location]','[name=pronouns]','[name=occupation]','[name=theme]','[name=motion]','[name=angle]','[name=power]','[name=dim]','[name=blur]']],
