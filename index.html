@@ -252,7 +252,7 @@ function play(box,questions,label,done){
 }
 const until=t=>{const m=Math.max(0,Math.ceil((t-Date.now())/6e4));return `${Math.floor(m/1440)}d ${Math.floor(m/60)%24}h ${m%60}m`};
 function games(p,name){
-  p.questions.forEach(q=>q.src=q.img?`/api/qimg/${name}/${q.img}`:'');
+  [...p.questions,...p.vault].forEach(q=>q.src=q.img?`/api/qimg/${name}/${q.img}`:'');
   const g=$('#games'),add=(html,cls)=>{const s=document.createElement('section');s.className=cls||'';s.innerHTML=html;g.append(s);return s};
   if(p.questions.length){
     const s=add(`<h2>Fake friend test: are you real with ${esc(p.name)}?</h2><div class="game"></div><div class="scores">${board(p.board)}</div>`);
@@ -301,12 +301,13 @@ function spacePage(d){
   $('#back').onclick=()=>{history.replaceState(null,'','/#inbox');edit()};
   app.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.id,null,'DELETE');spacePage(await api('me'))});
 }
-function builder(d){
+function builder(d,kind='quiz'){
+  const vault=kind==='vault',max=vault?10:50,name=vault?'trust vault':'quiz';
   onhashchange=()=>edit();app.className='';document.title='Create quiz | nex.gust by Nexero';scrollTo(0,0);
   const blank=()=>({q:'',img:'',tf:false,a:['','','',''],c:0});
-  const qs=d.quiz.map(q=>{const tf=!!q.tf;return {q:q.q,img:q.img||'',tf,a:tf?['','','','']:[0,1,2,3].map(i=>q.a[i]||''),c:tf&&q.a[0]==='False'?1:0}});
+  const qs=d[kind].map(q=>{const tf=!!q.tf;return {q:q.q,img:q.img||'',tf,a:tf?['','','','']:[0,1,2,3].map(i=>q.a[i]||''),c:tf&&q.a[0]==='False'?1:0}});
   if(!qs.length)qs.push(blank());
-  app.innerHTML=`<button id="back">‹ Back</button><h1>Create your quiz</h1><button id="starter">Add 10 starter questions</button><div id="list"></div><button id="plus" aria-label="Add question">+ Add question</button><button id="done">Save quiz</button><p id="err" role="alert"></p>`;
+  app.innerHTML=`<button id="back">‹ Back</button><h1>Create your ${name}</h1><button id="starter">Add 10 starter questions</button><div id="list"></div><button id="plus" aria-label="Add question">+ Add question</button><button id="done">Save ${name}</button><p id="err" role="alert"></p>`;
   const draw=()=>{
     $('#list').innerHTML=qs.map((q,n)=>`<section data-n="${n}"><h2>Question ${n+1}</h2>
       ${q.img?`<img class="qimg" alt="" src="/api/qimg/${d.user}/${esc(q.img)}">`:''}
@@ -315,7 +316,7 @@ function builder(d){
       <select data-k="tf"><option value="">Multiple choice</option><option value="1"${q.tf?' selected':''}>True or false</option></select>
       <p>Tick the correct answer.</p>${(q.tf?['True','False']:q.a).map((a,i)=>`<label class="sw"><input type="radio" name="c${n}" data-k="c" value="${i}"${q.c===i?' checked':''} aria-label="Answer ${i+1} is correct">${q.tf?a:`<input data-k="a" data-i="${i}" maxlength="80" placeholder="Answer ${i+1}${i>1?' (optional)':''}" value="${esc(a)}">`}</label>`).join('')}
       <button data-k="del">Remove question</button></section>`).join('');
-    $('#plus').disabled=qs.length>=50;$('#plus').textContent=qs.length>=50?'50 question limit reached':`+ Add question (${qs.length}/50)`;
+    $('#plus').disabled=qs.length>=max;$('#plus').textContent=qs.length>=max?max+' question limit reached':`+ Add question (${qs.length}/${max})`;
   };
   draw();
   const at=e=>qs[e.target.closest('section').dataset.n];
@@ -325,7 +326,7 @@ function builder(d){
     if(k==='img'&&e.target.files[0])try{q.img=(await api('qimg',{data:await shrink(e.target.files[0],[800,450])})).id;draw()}catch(x){alert(x.message)}};
   $('#list').onclick=e=>{if(e.target.dataset.k==='del'){qs.splice(e.target.closest('section').dataset.n,1);draw()}};
   $('#plus').onclick=()=>{qs.push(blank());draw();$('#list').lastElementChild.scrollIntoView({behavior:'smooth'})};
-  $('#starter').onclick=()=>{FRIEND.split('\n').forEach(l=>{const [q,...a]=l.split(' | ');if(qs.length<50)qs.push({q,img:'',tf:false,a:[0,1,2,3].map(i=>a[i]||''),c:0})});if(!qs[0].q)qs.shift();draw()};
+  $('#starter').onclick=()=>{if(qs.length===1&&!qs[0].q)qs.pop();(vault?TRUST:FRIEND).split('\n').forEach(l=>{const [q,...a]=l.split(' | ');if(qs.length<max)qs.push({q,img:'',tf:false,a:[0,1,2,3].map(i=>a[i]||''),c:0})});draw()};
   const leave=()=>{history.replaceState(null,'','/#games');edit()};
   $('#back').onclick=leave;
   $('#done').onclick=async()=>{
@@ -337,7 +338,7 @@ function builder(d){
       if(!q.q.trim()||!right||new Set(a).size<2)return $('#err').textContent=`Question ${n+1} needs a question, a ticked answer and at least two different answers.`;
       quiz.push({q:q.q,img:q.img,tf:q.tf,a});
     }
-    try{await api('me',{...d.page,quiz,vault:d.vault,secret:d.secret,opens:d.opens},'PUT');alert('Quiz saved.');leave()}catch(x){$('#err').textContent=x.message}
+    try{await api('me',{...d.page,quiz:d.quiz,vault:d.vault,[kind]:quiz,secret:d.secret,opens:d.opens},'PUT');alert(vault?'Trust vault saved.':'Quiz saved.');leave()}catch(x){$('#err').textContent=x.message}
   };
 }
 const lines=list=>esc(list.map(q=>[q.q,...q.a].join(' | ')).join('\n'));
@@ -473,7 +474,7 @@ async function edit(){
   <label>Wind direction (0° is rightwards, 90° is down)<input type="range" name="angle" min="0" max="360" value="${p.angle}"></label>
   <label>Wind strength<input type="range" name="power" min="1" max="20" value="${p.power}"></label>
   <div data-p="games"><button type="button" id="make">Create quiz</button><p>${d.quiz.length} of 50 questions saved. Save any other changes before opening.</p></div>
-  <button type="button" data-fill="vault">Add 10 this-or-that questions</button><label>Trust vault: Question | your answer | other choice<textarea name="vault" rows="6">${lines(d.vault)}</textarea></label>
+  <div data-p="games"><button type="button" id="makeVault">Create trust vault</button><p>${d.vault.length} of 10 questions saved. Save any other changes before opening.</p></div>
   <label>Secret inside the vault<textarea name="secret" maxlength="500">${esc(d.secret)}</textarea></label>
   <label class="sw"><input type="checkbox" id="spaceOn"${d.opens||x.spaceOpen?' checked':''}>Space messages</label>
   <label class="sw"><input type="checkbox" id="seal"${d.opens?' checked':''}>Seal until an opening date</label>
@@ -514,7 +515,7 @@ async function edit(){
     if(SIZES[e.target.id]&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],SIZES[e.target.id]);preview()}catch(x){alert(x.message)}});
   on('#f','submit',async()=>{
     const rows=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
-    await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:d.quiz,vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:$('#spaceOn').checked&&$('#seal').checked&&f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
+    await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:d.quiz,vault:d.vault,secret:f.elements.secret.value,opens:$('#spaceOn').checked&&$('#seal').checked&&f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
     alert('Page saved.');edit();
   });
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
@@ -529,6 +530,7 @@ async function edit(){
   $('#cur').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(i,0,0,32,32);x.cursor=c.toDataURL('image/png');look(p)};i.src=URL.createObjectURL(file)};
   // Arrange the Customize page into its four groups.
   $('#make').onclick=()=>builder(d);
+  $('#makeVault').onclick=()=>builder(d,'vault');
   wheel($('#wheel'),f.elements.opens);
   if(!f.elements.opens.value)f.elements.opens.value=local(Date.now()+864e5*3).slice(0,10)+'T00:00';
   const space=()=>{$('#seal').closest('label').hidden=!$('#spaceOn').checked;$('#when').hidden=!($('#spaceOn').checked&&$('#seal').checked)};
@@ -712,8 +714,8 @@ edit=async function(){
 };
 
 const baseBuilder=builder;
-builder=function(d){
-  baseBuilder(d);document.body.classList.add('building');
+builder=function(d,kind){
+  baseBuilder(d,kind);document.body.classList.add('building');
   $('#back').innerHTML=chev(LEFT);$('#back').setAttribute('aria-label','Back');
   const bar=document.createElement('div');bar.id='bar';bar.append($('#plus'),$('#done'));app.append(bar);
 };
@@ -953,7 +955,7 @@ async function adminPage(){
   let users=[];
   const call=(action,user)=>api('admin',{action,user});
   const draw=()=>{const q=$('#find').value.trim().toLowerCase();
-    $('#users').innerHTML=users.filter(u=>u.user.includes(q)).map(u=>`<div class="row user${u.deleted?' off':''}"><span><b>#${+u.num} @${esc(u.user)}</b><br><small>${u.joined?'Joined '+new Date(u.joined).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Join date not recorded'}${u.deleted?' · deleted':''}${u.social?' · GitHub sign-in':''}</small></span>${u.user==='nexero'?'':u.deleted?`<button data-a="recover" data-u="${esc(u.user)}">Recover</button>`:`${u.social?'':`<button data-a="password" data-u="${esc(u.user)}">Reset password</button>`}<button data-a="delete" data-u="${esc(u.user)}">Delete</button>`}</div>`).join('')||'<p>No users found.</p>'};
+    $('#users').innerHTML=users.filter(u=>u.user.includes(q)).map(u=>`<div class="row user${u.deleted?' off':''}"><span><b>#${+u.num} ${u.deleted?'@'+esc(u.user):`<a href="/${esc(u.user)}" target="_blank" rel="noopener">@${esc(u.user)}</a>`}</b><br><small>${u.joined?'Joined '+new Date(u.joined).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Join date not recorded'}${u.deleted?' · deleted':''}${u.social?' · GitHub sign-in':''}</small></span>${u.user==='nexero'?'':u.deleted?`<button data-a="recover" data-u="${esc(u.user)}">Recover</button>`:`${u.social?'':`<button data-a="password" data-u="${esc(u.user)}">Reset password</button>`}<button data-a="delete" data-u="${esc(u.user)}">Delete</button>`}</div>`).join('')||'<p>No users found.</p>'};
   const load=async()=>{users=(await call('list')).users;draw()};
   load().catch(e=>{$('#users').textContent=e.message});
   $('#find').oninput=draw;
@@ -981,11 +983,45 @@ edit=async function(){
   app.style.minHeight=y+innerHeight+'px';window.scrollTo=()=>{};
   try{await spotEdit()}finally{window.scrollTo=jump;jump.call(window,0,y);app.style.minHeight=''}
 };
-route();
 </script>
 <style>
 #back,#back:hover{left:10px;right:auto;top:10px;background:#000;color:#fff;border:1px solid #fff5}
 #back svg{width:22px;height:22px}
 body:has(#back) #mode{right:10px}main:has(#back){padding-top:64px}
 </style>
+<style>
+.assets{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}
+@media(min-width:1600px){.assets{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.assets .asset{display:flex;flex-direction:column;gap:8px}
+.assets .asset .file{position:relative;flex-direction:column;justify-content:center;gap:6px;height:170px;padding:12px;margin:0;border:1px dashed #8886;border-radius:18px;text-align:center;background-size:cover;background-position:center}
+.assets .asset .file>.ic{width:30px;height:30px;margin:0}
+.assets .asset .file span:not(.ic){background:#000a;color:#fff;border-radius:10px;padding:4px 10px;font-size:.85rem}
+.assets .asset .file small{opacity:.75;font-size:.75rem}
+.assets .asset>button{width:100%;margin:0;background:#8882;color:var(--text)}
+</style>
+<script>
+const UPLOADS={background:['Upload image','1920 × 1080'],au:['Upload audio','MP3, M4A, OGG, WAV · 3.5 MB'],cur:['Upload cursor','shrunk to 32 × 32'],banner:['Upload image','1600 × 520']};
+const tidyEdit=edit;
+edit=async function(){
+  await tidyEdit();
+  // Every upload card gets the same layout.
+  app.querySelectorAll('.assets .asset .file, .assets .asset>label').forEach(label=>{
+    const input=label.querySelector('input'),info=input&&UPLOADS[input.id];if(!info)return;
+    label.className='file';label.innerHTML=`${ic('add-circle')}<span>${info[0]}</span><small>${info[1]}</small>`;label.append(input);
+  });
+  const stats=app.querySelectorAll('.stat');if(!$('.dash')||stats.length<4)return;
+  const user=(await api('me')).user;
+  stats[1].onclick=()=>location.hash='#views';
+  stats[2].onclick=()=>location.hash='#inbox';
+  stats[3].onclick=()=>open('/'+user+'#quiz','_blank','noopener');
+};
+// A link ending in #quiz goes straight to the games after "Click to enter".
+const quizVisit=visit;
+visit=async function(name){
+  const wanted=location.hash==='#quiz';
+  await quizVisit(name);
+  if(wanted)$('#go')?.addEventListener('click',()=>setTimeout(()=>$('.pane[data-tab=quiz]')?.scrollIntoView({behavior:'smooth'}),100));
+};
+route();
+</script>
 </body></html>
