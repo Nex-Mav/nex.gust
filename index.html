@@ -65,7 +65,13 @@ section,.hero,.tile,.link{animation:rise .6s cubic-bezier(.2,.8,.2,1) backwards}
 @media(prefers-reduced-motion:reduce){section,.hero,.tile,.link{animation:none}.tile,button,.link{transition:none;scale:1!important}}
 .about-icon{font-size:2rem;margin-bottom:12px}
 .providers>:only-child{grid-column:1/-1}
-</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
+.ic{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.15em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.tile .ic,.icons .ic{width:1.8rem;height:1.8rem}.about-icon.ic{width:2rem;height:2rem;margin:0 auto 12px}
+[hidden]{display:none!important}
+dialog{width:min(420px,92vw);border:1px solid color-mix(in srgb,var(--text) 20%,transparent);border-radius:28px;background:var(--card);color:var(--text);padding:20px}dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}
+nav.dash{display:flex;flex-wrap:wrap}nav.dash a{min-width:30%;font-size:.9rem}main:has(.dash){padding-bottom:130px}
+@media(min-width:1025px){nav.dash{top:12px;bottom:auto;max-width:640px;margin:auto}nav.dash a{min-width:0}main:has(.dash){padding:80px 16px 16px}}
+</style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -75,10 +81,10 @@ async function api(path,body,method){
   const down='Cannot reach the server. Open the deployed site, not the file on your computer.';
   let r,d;
   try{r=await fetch('/api/'+path,{method:method||(body?'POST':'GET'),headers:{Authorization:token},body:body&&JSON.stringify(body)});d=await r.json()}catch{throw Error(down)}
-  if(!r.ok)throw Error(d.error);return d;
+  if(!r.ok)throw Object.assign(Error(d.error),{status:r.status});return d;
 }
 const $=s=>app.querySelector(s);
-const on=(s,ev,fn)=>$(s).addEventListener(ev,async e=>{e.preventDefault();try{await fn(e)}catch(x){const o=$('#err');if(o)o.textContent=x.message;else alert(x.message)}});
+const on=(s,ev,fn)=>$(s).addEventListener(ev,async e=>{e.preventDefault();try{await fn(e)}catch(x){const o=e.target.querySelector?.('.err')||$('#err');if(o)o.textContent=x.message;else alert(x.message)}});
 const theme=t=>document.documentElement.dataset.theme=t;
 
 let frame;
@@ -232,25 +238,31 @@ function backdrop(img,dim=70,blur=0){
   b.style.filter=`brightness(${+dim/100}) blur(${+blur}px)`;
 }
 const sliders=x=>`<label>Wallpaper brightness<input type="range" name="dim" min="20" max="150" value="${+(x.dim??70)}"></label><label>Wallpaper blur<input type="range" name="blur" min="0" max="30" value="${+(x.blur??0)}"></label>`;
-const tagList=x=>Array.isArray(x.tags)?x.tags.map(String).slice(0,20):[];
+const tagList=x=>Array.isArray(x.tags)?x.tags.map(String).slice(0,10):[];
 const web=u=>/^https?:\/\//i.test(u||'');
 function info(x){
   const tags=tagList(x),soc=SOCIALS.filter(k=>web(x.socials?.[k]));
-  return (tags.length?`<div class="tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:'')
+  return (tags.length?`<div class="tags">${tags.map(t=>`<span>${chip(t)}</span>`).join('')}</div>`:'')
   +(x.about?`<section><h2>About me</h2><p style="white-space:pre-wrap">${esc(x.about)}</p></section>`:'')
-  +(soc.length||x.email?`<section><h2>Find me</h2><div class="tiles">${soc.map(k=>`<a class="tile" href="${esc(x.socials[k])}" target="_blank" rel="noopener noreferrer"><i class="${k==='roblox'?'fa-solid fa-cube':'fa-brands fa-'+(k==='x'?'x-twitter':k)}" aria-hidden="true"></i>${k}</a>`).join('')}${/^[^\s@?&]+@[^\s@?&]+$/.test(x.email||'')?`<a class="tile" href="mailto:${esc(x.email)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i>email</a>`:''}</div></section>`:'');
+  +(soc.length||x.email?`<section><h2>Find me</h2><div class="tiles">${soc.map(k=>`<a class="tile" href="${esc(x.socials[k])}" target="_blank" rel="noopener noreferrer">${ic(BRANDS.includes(k)?k:'link-circle')}${k}</a>`).join('')}${/^[^\s@?&]+@[^\s@?&]+$/.test(x.email||'')?`<a class="tile" href="mailto:${esc(x.email)}">${ic('letter')}email</a>`:''}</div></section>`:'');
 }
-const EYE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const BRANDS=['github','discord','instagram','tiktok','youtube','x','whatsapp','telegram','apple','google','figma'];
+function ic(n,cls=''){
+  const path=BRANDS.includes(n)?'pixelarticons/svg/'+n:'svg/'+n+'-linear';
+  return `<span class="ic ${cls}" aria-hidden="true" style="--i:url('https://cdn.jsdelivr.net/npm/@icons-d2/svg@0.1.0/${path}.svg')"></span>`;
+}
+// A tag gets a logo when the library has one, otherwise just its text.
+const chip=t=>{const k=t.toLowerCase()==='twitter'?'x':t.toLowerCase();return (BRANDS.includes(k)?ic(k)+' ':'')+esc(t)};
 
 async function visit(name){
   const p=await api('page/'+name),x=p.extra||{},songs=p.songs||[];look(p);
   document.title=`${p.name}'s profile | nex.gust by Nexero`;
-  const views=`<p class="views">${EYE}${p.views} ${p.views===1?'view':'views'}</p>`;
+  const views=`<p class="views">${ic('eye')}${p.views} ${p.views===1?'view':'views'}</p>`;
   app.className='wide';
   app.innerHTML=`<div class="grid"><div class="pane" data-tab="profile">${head(p)}${views}${info(x)}`
   +(songs.length?'<section><b id="song"></b><button id="play">Play</button><button id="next">Next song</button></section>':'')
   +(p.spotify?`<iframe title="Spotify" allow="encrypted-media" src="${esc(p.spotify.replace('.com/','.com/embed/'))}"></iframe>`:'')
-  +`<div class="tiles">${p.links.map(l=>`<a class="tile" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}"><i class="fa-solid fa-link" aria-hidden="true"></i>${esc((l.label||l.url).slice(0,30))}</a>`).join('')}</div>`
+  +`<div class="tiles">${p.links.map(l=>`<a class="tile" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">${ic('link-circle')}${esc((l.label||l.url).slice(0,30))}</a>`).join('')}</div>`
   +`<button id="share">Share this profile</button></div>
   <div class="pane" data-tab="quiz"><div id="games"></div></div>
   <div class="pane" data-tab="messages"><div id="msgs"></div><section><h2>Leave ${esc(p.name)} a message</h2><form id="note"><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" rows="3" placeholder="Your message" required></textarea><button>Send message</button></form></section></div>
@@ -273,19 +285,23 @@ async function visit(name){
 
 function auth(){
   look({theme:'midnight'});app.className='';document.title='nex.gust by Nexero';
-  app.innerHTML=`<h1 class="center">nex.gust</h1><p class="center">One page for everything about you, made by Nexero.</p><section>
-  <p class="center">Continue with</p><div class="providers">${['github'].map(k=>`<a class="link social" href="/auth/${k}/start"><i class="fa-brands fa-${k}" aria-hidden="true"></i>${{github:'GitHub'}[k]}</a>`).join('')}</div>
-  <p class="center">Sign in or create an account</p><form id="login"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><input name="email" type="email" placeholder="Recovery email (optional, for new accounts)"><div class="providers"><button value="login">Log in</button><button value="signup">Create account</button></div><p id="err" role="alert"></p></form>
-  <details><summary>Forgot your password?</summary><form id="forgot"><input name="user" placeholder="Username" required><input name="email" type="email" placeholder="Your recovery email" required><button>Email me a reset link</button></form></details></section>
+  app.innerHTML=`<h1 class="center">nex.gust</h1><p class="center">One page for everything about you, made by Nexero.</p><section><h2 class="center">Create account</h2><a class="link social" href="/auth/github/start">${ic('github')}Continue with GitHub</a><p class="center">or use a username</p>
+  <form id="signup"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><input name="email" type="email" placeholder="Recovery email (optional)"><button>Create account</button><p id="err" class="err" role="alert"></p></form>
+  <button id="open">Already have an account? Sign In</button></section>
+  <dialog id="dlg"><h2 class="center">Sign In</h2><a class="link social" href="/auth/github/start">${ic('github')}Continue with GitHub</a><p class="center">or use a username</p>
+  <form id="login"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password" required><button>Sign In</button><p class="err" role="alert"></p></form>
+  <details><summary>Forgot your password?</summary><form id="forgot"><input name="user" placeholder="Username" required><input name="email" type="email" placeholder="Your recovery email" required><button>Email me a reset link</button><p class="err" role="alert"></p></form></details><button id="close">Close</button></dialog>
   <p class="center">Scroll to learn more ↓</p>
-  <div class="bento"><section><i class="fa-solid fa-circle-info about-icon" aria-hidden="true"></i><h2>What is nex.gust?</h2><p>A free profile page at your own address. Add your links, socials and tags, then share it with friends.</p></section>
-  <section><i class="fa-solid fa-palette about-icon" aria-hidden="true"></i><h2>Make it yours</h2><p>Themes, wallpapers, snow and rain, a waving banner and your own music.</p></section>
-  <section><i class="fa-solid fa-gamepad about-icon" aria-hidden="true"></i><h2>Play with friends</h2><p>Run a fake friend test, hide a secret in a trust vault, and collect space messages that stay sealed until the day you choose.</p></section>
-  <section class="center"><i class="fa-solid fa-code about-icon" aria-hidden="true"></i><h2>Who made it?</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p></section></div>
-  <footer class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord"><i class="fa-brands fa-discord"></i></a><a href="mailto:nexero.projects@gmail.com" aria-label="Email"><i class="fa-solid fa-envelope"></i></a></footer>`;
+  <div class="bento"><section>${ic('info-circle','about-icon')}<h2>What is nex.gust?</h2><p>A free profile page at your own address. Add your links, socials and tags, then share it with friends.</p></section>
+  <section>${ic('palette','about-icon')}<h2>Make it yours</h2><p>Themes, wallpapers, snow and rain, a waving banner and your own music.</p></section>
+  <section>${ic('gamepad','about-icon')}<h2>Play with friends</h2><p>Run a fake friend test, hide a secret in a trust vault, and collect space messages that stay sealed until the day you choose.</p></section>
+  <section class="center">${ic('code','about-icon')}<h2>Who made it?</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p></section></div>
+  <footer class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="mailto:nexero.projects@gmail.com" aria-label="Email">${ic('letter')}</a></footer><p class="center"><small>Icons: Solar by 480 Design (CC BY 4.0) and Pixelarticons, via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a></small></p>`;
   if(location.protocol==='file:')$('#err').textContent='Open the deployed site, not this file.';
   on('#forgot','submit',async e=>{await api('forgot',Object.fromEntries(new FormData(e.target)));alert('If those details match an account, a reset link is on its way.')});
-  on('#login','submit',async e=>{$('#err').textContent='';const d=await api(e.submitter.value,Object.fromEntries(new FormData(e.target)));keep(d.token);history.replaceState(null,'','/');route()});
+  const enter=(form,path)=>on(form,'submit',async e=>{e.target.querySelector('.err').textContent='';const d=await api(path,Object.fromEntries(new FormData(e.target)));keep(d.token);history.replaceState(null,'','/');route()});
+  enter('#signup','signup');enter('#login','login');
+  $('#open').onclick=()=>$('#dlg').showModal();$('#close').onclick=()=>$('#dlg').close();
 }
 
 // Screens reached from a social sign-in or an emailed reset link.
@@ -309,8 +325,7 @@ async function edit(){
   <label>Links, one per line as Label | https://address<textarea name="links" rows="3">${esc(p.links.map(l=>l.label+' | '+l.url).join('\n'))}</textarea></label>
   <label>Theme<select name="theme">${opts([['midnight','Black'],['sakura','Sakura'],['forest','Forest'],['ocean','Ocean'],['paper','White']],p.theme)}</select></label>
   <label>Description<textarea name="about" rows="4" maxlength="2000">${esc(x.about||'')}</textarea></label>
-  <label>Tags</label><div class="tags">${TAGS.map(t=>`<label><input type="checkbox" name="tag" value="${t}"${tagList(x).includes(t)?' checked':''}>${t}</label>`).join('')}</div>
-  <label>Your own tags, separated by commas<input name="custom" value="${esc(tagList(x).filter(t=>!TAGS.includes(t)).join(', '))}"></label>
+  <label id="tagbox">Tags (type one and press Enter, up to 10)<input id="tag" maxlength="20" placeholder="github, anime, roblox"></label><div class="tags" id="chips"></div>
   <label>Public email (visitors can see this)<input type="email" name="email" value="${esc(x.email||'')}"></label>
   <details><summary>Social links</summary>${SOCIALS.map(k=>`<label>${k}<input type="url" name="s_${k}" placeholder="https://" value="${esc(x.socials?.[k]||'')}"></label>`).join('')}</details>
   ${sliders(x)}
@@ -335,9 +350,14 @@ async function edit(){
   app.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const t=f.elements[b.dataset.fill];t.value=[t.value.trim(),b.dataset.fill==='quiz'?FRIEND:TRUST].filter(Boolean).join('\n')});
   const readExtra=()=>{const v=k=>f.elements[k].value.trim();
     x.about=v('about');x.email=v('email');x.dim=+v('dim');x.blur=+v('blur');
-    x.tags=[...new Set([...[...f.querySelectorAll('[name=tag]:checked')].map(i=>i.value),...v('custom').split(',').map(t=>t.trim().slice(0,20)).filter(Boolean)])].slice(0,20);
     x.socials=Object.fromEntries(SOCIALS.map(k=>[k,v('s_'+k)]).filter(e=>web(e[1])));
   };
+  x.tags=tagList(x);
+  const drawTags=()=>{$('#chips').innerHTML=x.tags.map((t,i)=>`<span>${chip(t)} <a href="" data-t="${i}" aria-label="Remove">×</a></span>`).join('');
+    $('#chips').querySelectorAll('a').forEach(a=>a.onclick=e=>{e.preventDefault();x.tags.splice(a.dataset.t,1);drawTags()})};drawTags();
+  $('#tag').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const t=e.target.value.trim();
+    if(!t)return;if(x.tags.length>=10)return alert('You can have up to 10 tags.');
+    if(!x.tags.some(o=>o.toLowerCase()===t.toLowerCase()))x.tags.push(t);e.target.value='';drawTags()};
   const preview=()=>{readExtra();for(const k of ['name','bio','theme','motion','angle','power','effect','spotify'])p[k]=f.elements[k].value;look(p);$('#preview').innerHTML=head(p);if(p.banner)banner($('#preview canvas'),p)};
   preview();
   for(const k of ['dim','blur'])f.elements[k].oninput=()=>{x[k]=+f.elements[k].value;backdrop(p.background,x.dim,x.blur)};
@@ -362,15 +382,40 @@ async function edit(){
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
   $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
   on('#sec','submit',async e=>{const r=await api('email',Object.fromEntries(new FormData(e.target)));e.target.reset();alert(r.saved?'Recovery email saved.':'Recovery email removed.')});
+  const PAGES=['profile','look','music','games','inbox','account'];
+  const MAP={name:'profile',about:'profile',tag:'profile',email:'profile',avatar:'profile',theme:'look',dim:'look',effect:'look',accent:'look',background:'look',banner:'look',motion:'look',spotify:'music',q:'music',quiz:'games',vault:'games'};
+  f.noValidate=true;let page='profile';
+  for(const el of f.children){
+    const c=el.matches('input,textarea,select,button')?el:el.querySelector('input,textarea,select'),key=c?(c.dataset.fill?'quiz':c.name||c.id):'';
+    page=MAP[key]||page;if(!el.matches('button:not([type])'))el.dataset.p=page;
+  }
+  const secs=app.querySelectorAll(':scope>section');
+  [null,'inbox','inbox','inbox','account'].forEach((p,i)=>{if(p&&secs[i])secs[i].dataset.p=p});
+  $('#out').dataset.p='account';
+  app.insertAdjacentHTML('beforeend',`<nav class="dash">${PAGES.map(t=>`<a href="#${t}">${t[0].toUpperCase()+t.slice(1)}</a>`).join('')}</nav>`);
+  const show=()=>{const t=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'profile';
+    app.querySelectorAll('[data-p]').forEach(e=>e.hidden=e.dataset.p!==t);
+    secs[0].hidden=['inbox','account'].includes(t);$('#preview').hidden=!['profile','look'].includes(t);
+    app.querySelectorAll('.dash a').forEach(a=>a.classList.toggle('on',a.hash==='#'+t));scrollTo(0,0)};
+  onhashchange=show;show();
   $('#out').onclick=()=>{keep('');auth()};
 }
 
+const ERRORS={404:['Page not found','That page does not exist. Check the address.'],429:['Slow down','Too many requests. Wait a minute, then try again.'],500:['Something broke','The server had a problem. Try again soon.'],0:['No connection','Could not reach the server. Check your internet.']};
+function errorPage(code){
+  const [title,text]=ERRORS[code]||ERRORS[500];
+  look({theme:'midnight'});app.className='';document.title=`${code||'Offline'} | nex.gust by Nexero`;
+  app.innerHTML=`<section class="center"><h1>${code||'Offline'}</h1><h2>${title}</h2><p>${text}</p><a class="link" href="/">Go home</a></section>`;
+}
+// Messages for the reasons a GitHub sign-in can fail.
+const AUTH={setup:'GitHub sign-in is missing GITHUB_ID or GITHUB_SECRET in Cloudflare.',incorrect_client_credentials:'GitHub rejected the client ID or secret. Copy both again.',redirect_uri_mismatch:'The callback URL in your GitHub app does not match this site.',state:'The sign-in expired or started on another address. Try again.',access_denied:'You cancelled the GitHub sign-in.'};
 function route(){
   const m=location.pathname.match(/^\/([a-z0-9_.]{3,20})$/);
-  if(m)visit(m[1]).catch(e=>app.innerHTML=`<h1>${esc(e.message)}</h1><a href="/">Go home</a>`);
+  if(m)visit(m[1]).catch(e=>errorPage(e.status??0));
+  else if(location.pathname!=='/')errorPage(404);
   else if(location.hash==='#social')social();
   else if(location.hash.startsWith('#reset='))ask('Choose a new password','<input name="pass" type="password" placeholder="New password (8+ characters)" required>','reset',{token:location.hash.slice(7)});
-  else if(location.hash.startsWith('#err=')){auth();$('#err').textContent='That sign-in is not set up yet or did not finish. Try another way.'}
+  else if(location.hash.startsWith('#err=')){auth();const c=decodeURIComponent(location.hash.slice(5));$('#err').textContent=AUTH[c]||'GitHub sign-in failed: '+c}
   else token?edit():auth();
 }
 route();
