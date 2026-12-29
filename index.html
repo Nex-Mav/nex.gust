@@ -520,7 +520,7 @@ async function edit(){
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
   $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
   $('#out').insertAdjacentHTML('beforebegin','<section data-p="account"><h2>Change password</h2><form id="pw"><input name="current" type="password" placeholder="Current password" required><input name="pass" type="password" placeholder="New password (8+ characters)" minlength="8" required><input name="again" type="password" placeholder="New password again" minlength="8" required><button>Change password</button><p class="err" role="alert"></p></form></section>');
-  on('#pw','submit',async e=>{const o=e.target.querySelector('.err');o.textContent='';const b=Object.fromEntries(new FormData(e.target));if(b.pass!==b.again)return o.textContent='The two new passwords do not match.';await api('password',b);e.target.reset();alert('Password changed.')});
+  on('#pw','submit',async e=>{const o=e.target.querySelector('.err');o.textContent='';const b=Object.fromEntries(new FormData(e.target));if(b.pass!==b.again)return o.textContent='The two new passwords do not match.';await api('password',b);keep('');onhashchange=null;history.replaceState(null,'','/');auth();$('#err').textContent='Password changed. Sign in again with your new password.'});
   on('#sec','submit',async e=>{const r=await api('email',Object.fromEntries(new FormData(e.target)));e.target.reset();alert(r.saved?'Recovery email saved.':'Recovery email removed.')});
   $('#resetc').onclick=()=>{x.colors={};p.accent='';preview()};
   f.querySelectorAll('[data-color]').forEach(i=>i.oninput=()=>{(x.colors||={})[i.dataset.color]=i.value;look(p)});
@@ -706,6 +706,7 @@ edit=async function(){
   }});
   const peek=$('#peek'),toggle=peek.onclick;peek.innerHTML=chev(LEFT);
   peek.onclick=()=>{toggle();peek.innerHTML=chev(LEFT)};
+  app.insertAdjacentHTML('beforeend',`<section class="center" data-p="account"><h2>Credits</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p><div class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="mailto:nexero.projects@gmail.com" aria-label="Email">${ic('letter')}</a></div><p><small>Icons: Solar by 480 Design (CC BY 4.0), Pixelarticons via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a>, and Simple Icons.</small></p></section>`);
   show();
 };
 
@@ -763,4 +764,11 @@ spacePage=function(d){
 };
 route();
 </script>
+<style>
+.tags .ic{padding:0;border:0}
+#chips>span{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 12px}
+#chips a{position:relative;flex:none;width:24px;height:24px;padding:0;border:1px solid #fff4;border-radius:50%;background:#000;font-size:0}
+#chips a::before,#chips a::after{content:'';position:absolute;left:50%;top:50%;width:11px;height:1.5px;border-radius:2px;background:#fff;translate:-50% -50%;rotate:45deg}
+#chips a::after{rotate:-45deg}
+</style>
 </body></html>
