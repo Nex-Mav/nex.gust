@@ -94,6 +94,16 @@ main.wide section,main.wide .hero,main.wide .tile{background:color-mix(in srgb,v
 .qimg{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px}.sw input[data-k=a]{width:100%;flex:1}.who{display:flex;gap:16px;flex-wrap:wrap}
 #peek{position:fixed;right:0;top:50%;translate:0 -50%;width:36px;height:64px;border-radius:18px 0 0 18px;font-size:1.6rem;z-index:6;padding:0}#peek.open{right:min(420px,calc(100vw - 36px))}
 #side{position:fixed;top:0;bottom:0;right:0;width:min(420px,calc(100vw - 36px));z-index:6;background:var(--bg);border-left:1px solid color-mix(in srgb,var(--text) 25%,transparent)}#side iframe{height:100%;border-radius:0}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:51px!important;height:31px;flex:none;margin:0;padding:0;border:0;border-radius:99px;background:#e9e9ea;position:relative;cursor:pointer;transition:background .25s}
+input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005;transition:translate .25s cubic-bezier(.3,1.4,.5,1)}
+input[type=checkbox]:checked{background:#34c759}input[type=checkbox]:checked::after{translate:20px 0}input[type=checkbox]:disabled{opacity:.5}
+.wheel{display:grid;grid-template-columns:repeat(3,1fr);height:200px;border-radius:18px;background:linear-gradient(#0000 80px,color-mix(in srgb,var(--text) 14%,transparent) 80px 120px,#0000 120px);text-align:center}
+.wheel .col{overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:80px 0;mask:linear-gradient(#0000,#000 35% 65%,#0000)}
+.wheel .col div{height:40px;line-height:40px;scroll-snap-align:center;opacity:.45;cursor:pointer}.wheel .col div.sel{opacity:1;font-weight:700;font-size:1.15rem}
+#enter{display:flex;align-items:center;justify-content:center;padding:16px;background:#0006;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);text-align:center}
+@media(max-width:1024px){.pane{display:block}}
+nav.dash .sub{display:none}nav.dash.drop .sub{display:flex}@media(min-width:1025px){nav.dash .sub{padding-left:44px;font-size:.9rem}}
+#mode{position:fixed;top:10px;right:10px;width:42px;height:42px;border-radius:50%;padding:0;z-index:7;font-size:1.3rem}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -108,7 +118,8 @@ async function api(path,body,method){
 }
 const $=s=>app.querySelector(s);
 const on=(s,ev,fn)=>$(s).addEventListener(ev,async e=>{e.preventDefault();try{await fn(e)}catch(x){const o=e.target.querySelector?.('.err')||$('#err');if(o)o.textContent=x.message;else alert(x.message)}});
-const theme=t=>document.documentElement.dataset.theme=t;
+let mode='',lastLook={};try{mode=localStorage.mode||''}catch{}
+const theme=t=>document.documentElement.dataset.theme=mode==='light'?'paper':mode==='dark'?'midnight':t;
 
 let frame;
 // Banner: the image is cut into tiles, and each tile samples from a shifted spot.
@@ -174,7 +185,7 @@ const COLORS={text:'Text colour',bg:'Background colour',icon:'Icon colour',fx:'B
 const hex=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'';
 let fxColor='',titleTimer;
 function custom(x){
-  const r=document.documentElement.style,c=x.colors||{};
+  const r=document.documentElement.style,c=mode?{icon:x.colors?.icon,fx:x.colors?.fx}:x.colors||{};
   const set=(k,v)=>v?r.setProperty(k,v):r.removeProperty(k);
   set('--text',hex(c.text));set('--icon',hex(c.icon));set('--second',hex(c.second));fxColor=hex(c.fx);
   set('--bg',hex(c.bg));set('--card',hex(c.card));
@@ -186,9 +197,10 @@ function custom(x){
 }
 const UFX=[['none','None'],['shimmer','Shimmer'],['typing','Typing'],['rainbow','Rainbow']];
 function look(p){
+  lastLook=p;
   theme(p.theme);custom(p.extra||{});effects(p.effect);clearInterval(titleTimer);
-  document.documentElement.style.setProperty('--accent',p.accent||'');
-  if(!p.accent)document.documentElement.style.removeProperty('--accent');
+  document.documentElement.style.setProperty('--accent',mode?'':p.accent||'');
+  if(mode||!p.accent)document.documentElement.style.removeProperty('--accent');
   backdrop(p.background,p.extra?.dim,p.extra?.blur);
 }
 const AUDIUS='https://api.audius.co/v1/tracks/';
@@ -260,16 +272,37 @@ function games(p,name){
       sc.innerHTML='<h3>Trust vault</h3>'+board(r.tries);
     });
   }
-  if(p.opens){
-    const open=p.opens<=Date.now();
-    const s=add(`<h2>🚀 Space messages</h2><div>${p.stickers.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`+(open?`<p>The capsule has landed. ${esc(p.name)} can read it now.</p>`:`<p>${p.stickers.length} floating. Sealed until ${new Date(p.opens).toLocaleString()} (${until(p.opens)} left).</p><form><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" placeholder="A memory, wish or prediction" required></textarea><input name="song" type="url" placeholder="Song link (optional)"><select name="sticker">${['⭐','🚀','🪐','🌙','☄️','👽','💌','🫂'].map(x=>`<option>${x}</option>`).join('')}</select><button>Launch message</button></form>`),'space');
+  if(p.opens||p.extra?.spaceOpen){
+    const always=!!p.extra?.spaceOpen&&!(p.opens>Date.now()),open=!always&&p.opens<=Date.now();
+    const s=add(`<h2>🚀 Space messages</h2><div>${p.stickers.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`+(open?`<p>The capsule has landed. ${esc(p.name)} can read it now.</p>`:`<p>${p.stickers.length} floating. ${always?'Only '+esc(p.name)+' can read them.':'Sealed until '+new Date(p.opens).toLocaleDateString()+' ('+until(p.opens)+' left).'}</p><form><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" placeholder="A memory, wish or prediction" required></textarea><input name="song" type="url" placeholder="Song link (optional)"><select name="sticker">${['⭐','🚀','🪐','🌙','☄️','👽','💌','🫂'].map(x=>`<option>${x}</option>`).join('')}</select><button>Launch message</button></form>`),'space');
     $('#msgs').append(s);
     const f=s.querySelector('form');
     if(f)f.onsubmit=async e=>{e.preventDefault();try{await api('capsule/'+name,Object.fromEntries(new FormData(f)));const v=document.createElement('span');v.textContent=f.sticker.value;s.querySelector('div').append(v);f.reset();alert('Launched into space.')}catch(x){alert(x.message)}};
   }
 }
+// Three scrolling columns: year, month, day.
+function wheel(box,input){
+  const start=input.value?new Date(input.value):new Date(Date.now()+864e5*3),y0=new Date().getFullYear();
+  const lists=[Array.from({length:11},(_,i)=>y0+i),['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],Array.from({length:31},(_,i)=>i+1)];
+  const at=[Math.max(0,start.getFullYear()-y0),start.getMonth(),start.getDate()-1];
+  box.innerHTML=lists.map((l,i)=>`<div class="col" tabindex="0" aria-label="${['Year','Month','Day'][i]}">${l.map(v=>`<div>${v}</div>`).join('')}</div>`).join('');
+  const cols=[...box.children];let ready=false;
+  const pad=n=>String(n).padStart(2,'0'),mark=()=>cols.forEach((c,i)=>[...c.children].forEach((e,n)=>e.classList.toggle('sel',n===at[i])));
+  cols.forEach((c,i)=>{c.onscroll=()=>{if(!ready||!c.clientHeight)return;at[i]=Math.min(lists[i].length-1,Math.round(c.scrollTop/40));
+      const days=new Date(y0+at[0],at[1]+1,0).getDate();[...cols[2].children].forEach((e,n)=>e.hidden=n>=days);at[2]=Math.min(at[2],days-1);
+      input.value=`${y0+at[0]}-${pad(at[1]+1)}-${pad(at[2]+1)}T00:00`;mark()};
+    c.onclick=e=>{const n=[...c.children].indexOf(e.target);if(n>=0)c.scrollTo({top:n*40,behavior:'smooth'})}});
+  mark();
+  new IntersectionObserver(e=>{if(e[0].isIntersecting){ready=false;cols.forEach((c,i)=>c.scrollTop=at[i]*40);setTimeout(()=>ready=true,100)}}).observe(box);
+}
+function spacePage(d){
+  onhashchange=()=>edit();app.className='';scrollTo(0,0);document.title='Space messages | nex.gust by Nexero';
+  app.innerHTML=`<button id="back">‹ Back</button><section class="space"><h1>🚀 Space messages</h1></section>${d.capsule.map(m=>`<section><h2>${esc(m.sticker)} ${esc(m.from||'Anonymous')}</h2><p>${esc(m.text)}</p>${m.song?`<a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-id="${esc(m.id)}">Delete</button></section>`).join('')||'<section>Nothing has landed yet.</section>'}`;
+  $('#back').onclick=()=>{history.replaceState(null,'','/#inbox');edit()};
+  app.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.id,null,'DELETE');spacePage(await api('me'))});
+}
 function builder(d){
-  onhashchange=null;app.className='';document.title='Create quiz | nex.gust by Nexero';scrollTo(0,0);
+  onhashchange=()=>edit();app.className='';document.title='Create quiz | nex.gust by Nexero';scrollTo(0,0);
   const blank=()=>({q:'',img:'',tf:false,a:['','','',''],c:0});
   const qs=d.quiz.map(q=>{const tf=!!q.tf;return {q:q.q,img:q.img||'',tf,a:tf?['','','','']:[0,1,2,3].map(i=>q.a[i]||''),c:tf&&q.a[0]==='False'?1:0}});
   if(!qs.length)qs.push(blank());
@@ -350,7 +383,6 @@ async function visit(name){
   <div class="pane" data-tab="messages"><div id="msgs"></div><section><h2>Leave ${esc(p.name)} a message</h2><form id="note"><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" rows="3" placeholder="Your message" required></textarea><button>Send message</button></form></section></div>
   <div class="pane" data-tab="stats"><section id="stats"><h2>Stats</h2>${views}</section></div></div>
   <footer><a href="/">Make your own page on nex.gust</a></footer>
-  <nav>${['profile','quiz','messages','stats'].map(t=>`<a href="#${t}">${t[0].toUpperCase()+t.slice(1)}</a>`).join('')}</nav>
   <div id="enter"><section class="center"><h2>${esc(p.name)}</h2><button id="go">Click to enter</button>${p.background?sliders(x):''}</section></div>`;
   if(p.banner)banner($('canvas'),p);
   games(p,name);
@@ -361,10 +393,7 @@ async function visit(name){
     i.form.addEventListener('reset',()=>{i.hidden=true;i.required=false});
   });
   if(!$('#games').children.length)$('#games').innerHTML='<section>No quiz here yet.</section>';
-  const show=()=>{const t=['quiz','messages','stats'].includes(location.hash.slice(1))?location.hash.slice(1):'profile';
-    app.querySelectorAll('.pane').forEach(e=>e.classList.toggle('on',e.dataset.tab===t));
-    app.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+t));scrollTo(0,0)};
-  onhashchange=show;show();
+  onhashchange=null;
   share($('#share'),p.name,name);
   app.querySelectorAll('#enter input').forEach(i=>i.oninput=()=>backdrop(p.background,$('#enter [name=dim]').value,$('#enter [name=blur]').value));
   $('#go').onclick=()=>{$('#enter').remove();if(songs.length){player(songs);const v=$('#vol');if(v){audio.volume=.7;v.oninput=()=>audio.volume=v.value/100}}};
@@ -446,13 +475,16 @@ async function edit(){
   <div data-p="games"><button type="button" id="make">Create quiz</button><p>${d.quiz.length} of 50 questions saved. Save any other changes before opening.</p></div>
   <button type="button" data-fill="vault">Add 10 this-or-that questions</button><label>Trust vault: Question | your answer | other choice<textarea name="vault" rows="6">${lines(d.vault)}</textarea></label>
   <label>Secret inside the vault<textarea name="secret" maxlength="500">${esc(d.secret)}</textarea></label>
-  <label>Space messages open on (leave empty to turn off)<input type="datetime-local" name="opens" value="${local(d.opens)}"></label>
+  <label class="sw"><input type="checkbox" id="spaceOn"${d.opens||x.spaceOpen?' checked':''}>Space messages</label>
+  <label class="sw"><input type="checkbox" id="seal"${d.opens?' checked':''}>Seal until an opening date</label>
+  <div id="when"><p>Opening date</p><div id="wheel" class="wheel"></div><input type="hidden" name="opens" value="${local(d.opens)}"></div>
   <p>Changing questions clears those scores. The opening date locks once a message is inside.</p><button>Save page</button></form></section>
-  <section><h2>Messages for you</h2>${d.inbox.map(m=>`<div class="msg"><b>${esc(m.from||'Anonymous')}</b> · ${new Date(m.at).toLocaleDateString()}<br>${esc(m.text)}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>No messages yet. Share your page to get some.</p>'}</section><section><h2>🚀 Space messages</h2>${d.sealedCount?`<p>${d.sealedCount} sealed. ${until(d.opens)} to go.</p>`:d.capsule.map(m=>`<div class="msg"><b>${esc(m.sticker)} ${esc(m.from||'Anonymous')}</b><br>${esc(m.text)}${m.song?`<br><a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>Nothing inside yet.</p>'}</section>
+  <section><h2>Messages for you</h2>${d.inbox.map(m=>`<div class="msg"><b>${esc(m.from||'Anonymous')}</b> · ${new Date(m.at).toLocaleDateString()}<br>${esc(m.text)}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>No messages yet. Share your page to get some.</p>'}</section><section><h2>🚀 Space messages</h2><button type="button" id="openSpace"${d.sealedCount?' disabled':''}>Open space messages (${d.capsule.length})</button>${d.sealedCount?`<p>${d.sealedCount} sealed. ${until(d.opens)} to go.</p>`:''}</section>
   <section>${picks('Friend test results',d.board,d.quiz)}${picks('Vault attempts',d.tries,d.vault)}</section><button id="out">Log out</button>`;
   const f=$('#f');
+  $('#openSpace').onclick=()=>spacePage(d);
   app.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const t=f.elements[b.dataset.fill];t.value=[t.value.trim(),b.dataset.fill==='quiz'?FRIEND:TRUST].filter(Boolean).join('\n')});
-  const readExtra=()=>{const v=k=>f.elements[k].value.trim();
+  const readExtra=()=>{x.spaceOpen=$('#spaceOn').checked&&!$('#seal').checked;const v=k=>f.elements[k].value.trim();
     x.about=v('about');for(const k of ['userfx','location','pronouns','occupation'])x[k]=v(k);x.opacity=+v('opacity');x.pblur=+v('pblur');
     for(const k of ['glowName','glowSocial','mono','animtitle','swap','volume','msgs'])x[k]=f.elements[k].checked;x.email=v('email');x.dim=+v('dim');x.blur=+v('blur');
     x.socials=Object.fromEntries(SOCIALS.map(k=>[k,v('s_'+k)]).filter(e=>web(e[1])));
@@ -482,11 +514,13 @@ async function edit(){
     if(SIZES[e.target.id]&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],SIZES[e.target.id]);preview()}catch(x){alert(x.message)}});
   on('#f','submit',async()=>{
     const rows=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
-    await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:d.quiz,vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
+    await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:d.quiz,vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:$('#spaceOn').checked&&$('#seal').checked&&f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
     alert('Page saved.');edit();
   });
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
   $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
+  $('#out').insertAdjacentHTML('beforebegin','<section data-p="account"><h2>Change password</h2><form id="pw"><input name="current" type="password" placeholder="Current password" required><input name="pass" type="password" placeholder="New password (8+ characters)" minlength="8" required><input name="again" type="password" placeholder="New password again" minlength="8" required><button>Change password</button><p class="err" role="alert"></p></form></section>');
+  on('#pw','submit',async e=>{const o=e.target.querySelector('.err');o.textContent='';const b=Object.fromEntries(new FormData(e.target));if(b.pass!==b.again)return o.textContent='The two new passwords do not match.';await api('password',b);e.target.reset();alert('Password changed.')});
   on('#sec','submit',async e=>{const r=await api('email',Object.fromEntries(new FormData(e.target)));e.target.reset();alert(r.saved?'Recovery email saved.':'Recovery email removed.')});
   $('#resetc').onclick=()=>{x.colors={};p.accent='';preview()};
   f.querySelectorAll('[data-color]').forEach(i=>i.oninput=()=>{(x.colors||={})[i.dataset.color]=i.value;look(p)});
@@ -495,16 +529,23 @@ async function edit(){
   $('#cur').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(i,0,0,32,32);x.cursor=c.toDataURL('image/png');look(p)};i.src=URL.createObjectURL(file)};
   // Arrange the Customize page into its four groups.
   $('#make').onclick=()=>builder(d);
+  wheel($('#wheel'),f.elements.opens);
+  if(!f.elements.opens.value)f.elements.opens.value=local(Date.now()+864e5*3).slice(0,10)+'T00:00';
+  const space=()=>{$('#seal').closest('label').hidden=!$('#spaceOn').checked;$('#when').hidden=!($('#spaceOn').checked&&$('#seal').checked)};
+  $('#spaceOn').addEventListener('change',space);$('#seal').addEventListener('change',space);
+  if(d.sealedCount)$('#spaceOn').disabled=$('#seal').disabled=true;
   app.insertAdjacentHTML('beforeend',`<button id="peek" aria-label="Preview my page">‹</button><aside id="side" hidden><iframe title="Page preview"></iframe></aside>`);
   $('#peek').onclick=()=>{const s=$('#side');s.hidden=!s.hidden;$('#peek').textContent=s.hidden?'‹':'›';$('#peek').classList.toggle('open',!s.hidden);if(!s.hidden)s.firstChild.src='/'+d.user+'?preview'};
   const save=f.querySelector('button:not([type])');
-  [['Assets uploader',['#background','#au','#avatar','#cur','#banner']],
-   ['General customization',['[name=about]','[name=effect]','[name=userfx]','[name=glowName]','[name=glowSocial]','[name=opacity]','[name=pblur]','[name=location]','[name=pronouns]','[name=occupation]','[name=theme]','[name=motion]','[name=angle]','[name=power]','[name=dim]','[name=blur]']],
-   ['Color customization',['[name=accent]',...Object.keys(COLORS).map(k=>`[name=c_${k}]`),'#resetc']],
-   ['Other customization',['[name=mono]','[name=animtitle]','[name=swap]','[name=volume]']]].forEach(([title,list])=>{
-    const g=document.createElement('div');g.className='group';g.dataset.p='look';g.innerHTML=`<h2>${title}</h2>`;
-    list.forEach(s=>{const e=f.querySelector(s);g.append(e.closest('label')||e)});f.insertBefore(g,save)});
-  const PAGES=['home','profile','games','look','music','inbox','account'];
+  const SUBS={background:['Background',['#background','#banner','[name=theme]','[name=effect]','[name=motion]','[name=angle]','[name=power]','[name=dim]','[name=blur]']],
+    description:['Description',['#avatar','[name=about]','[name=pronouns]','[name=occupation]','[name=location]']],
+    music:['Music',['#au','[name=spotify]','#q','#find','#found','#chosen','[name=volume]']],
+    colors:['Colours',['[name=accent]',...Object.keys(COLORS).map(k=>`[name=c_${k}]`),'#resetc']],
+    effects:['Effects',['[name=userfx]','[name=glowName]','[name=glowSocial]','[name=opacity]','[name=pblur]','#cur','[name=mono]','[name=animtitle]','[name=swap]']]};
+  for(const [key,[title,list]] of Object.entries(SUBS)){
+    const g=document.createElement('div');g.className='group';g.dataset.p='look';g.dataset.sub=key;g.innerHTML=`<h2>${title}</h2>`;
+    list.forEach(s=>{const e=f.querySelector(s);g.append(e.closest('label')||e)});f.insertBefore(g,save)}
+  const PAGES=['home','profile','games','look','inbox','account'];
   const MAP={name:'profile',about:'profile',tag:'profile',email:'profile',avatar:'profile',theme:'look',dim:'look',effect:'look',accent:'look',background:'look',banner:'look',motion:'look',spotify:'music',q:'music',quiz:'games',msgs:'games',vault:'games'};
   f.noValidate=true;let page='profile';
   for(const el of f.children){
@@ -525,8 +566,14 @@ async function edit(){
     <section><h2>Manage your account</h2><a class="row" href="#profile">${ic('pen')}Change display name</a><a class="row" href="#look">${ic('palette')}Customize page</a><a class="row" href="#account">${ic('settings')}Account settings</a><a class="row" href="/${d.user}">${ic('square-top-down')}My page</a></section></div></div>`);
   app.insertAdjacentHTML('beforeend',`<nav class="dash"><strong>nex.gust</strong>${PAGES.map(t=>`<a href="#${t}">${ic(NAV[t][1])}${NAV[t][0]}</a>`).join('')}<a class="side" href="/${d.user}">${ic('square-top-down')}My page</a></nav>`);
   $('.dash').append($('#share'));
-  const show=()=>{const t=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'home';
+  const custLink=$('.dash a[href="#look"]');custLink.append(' ▾');
+  custLink.insertAdjacentHTML('afterend',Object.entries(SUBS).map(([k,[t]])=>`<a class="sub" href="#look-${k}">${t}</a>`).join(''));
+  custLink.onclick=e=>{if(location.hash.startsWith('#look')){e.preventDefault();$('.dash').classList.toggle('drop')}};
+  const show=()=>{const [first,sub='background']=location.hash.slice(1).split('-'),t=PAGES.includes(first)?first:'home';
+    $('.dash').classList.toggle('drop',t==='look');
     app.querySelectorAll('[data-p]').forEach(e=>e.hidden=e.dataset.p!==t);
+    app.querySelectorAll('.group').forEach(g=>g.hidden=t!=='look'||g.dataset.sub!==sub);
+    app.querySelectorAll('.dash .sub').forEach(a=>a.classList.toggle('on',a.hash==='#look-'+sub));
     secs[0].hidden=['home','inbox','account'].includes(t);$('#preview').hidden=!['profile','look'].includes(t);
     app.querySelectorAll('.dash a').forEach(a=>a.classList.toggle('on',a.hash==='#'+t));scrollTo(0,0)};
   onhashchange=show;show();
@@ -541,6 +588,12 @@ function errorPage(code){
 }
 // Messages for the reasons a GitHub sign-in can fail.
 const AUTH={setup:'GitHub sign-in is missing GITHUB_ID or GITHUB_SECRET in Cloudflare.',incorrect_client_credentials:'GitHub rejected the client ID or secret. Copy both again.',redirect_uri_mismatch:'The callback URL in your GitHub app does not match this site.',state:'The sign-in expired or started on another address. Try again.',access_denied:'You cancelled the GitHub sign-in.'};
+document.body.insertAdjacentHTML('beforeend','<button id="mode" aria-label="Switch light or dark mode">◐</button>');
+document.getElementById('mode').onclick=()=>{
+  const light=document.documentElement.dataset.theme==='paper';mode=light?'dark':'light';
+  try{localStorage.mode=mode}catch{}
+  look(lastLook);
+};
 function route(){
   const m=location.pathname.match(/^\/([a-z0-9_.]{3,20})$/);
   if(m)visit(m[1]).catch(e=>errorPage(e.status??0));
