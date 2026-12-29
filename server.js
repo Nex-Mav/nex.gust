@@ -38,9 +38,10 @@ async function appleSecret(env) {
 async function identify(provider, code, redirect, env) {
   const P = PROVIDERS[provider], up = provider.toUpperCase();
   const secret = provider === 'apple' ? await appleSecret(env) : env[up + '_SECRET'];
-  const res = await fetch(P.token, { method: 'POST', headers: { Accept: 'application/json' },
-    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: env[up + '_ID'], client_secret: secret }) });
-  const t = await res.json();
+  const res = await fetch(P.token, { method: 'POST', headers: { Accept: 'application/json', 'User-Agent': 'nex-gust' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: env[up + '_ID']?.trim(), client_secret: secret?.trim() }) });
+  const t = await res.json().catch(() => ({ error: 'http_' + res.status }));
+  if (!t.access_token) throw new Error(t.error || 'no_token');
   if (provider === 'github') {
     const me = await (await fetch('https://api.github.com/user', { headers: { Authorization: 'Bearer ' + t.access_token, 'User-Agent': 'nex-gust' } })).json();
     if (!me.id) throw new Error('no user');
@@ -196,20 +197,21 @@ export class Store extends DurableObject {
     const [, , provider, step] = url.pathname.split('/'), kv = this.ctx.storage.kv, env = this.env;
     const go = (to, ...cookies) => { const h = new Headers({ Location: to }); cookies.forEach(c => h.append('Set-Cookie', c)); return new Response(null, { status: 302, headers: h }); };
     if (!Object.hasOwn(PROVIDERS, provider)) return go('/');
-    const P = PROVIDERS[provider], client = env[provider.toUpperCase() + '_ID'], redirect = `${url.origin}/auth/${provider}/callback`;
-    if (!client) return go('/#err=' + provider);
+    const P = PROVIDERS[provider], client = env[provider.toUpperCase() + '_ID']?.trim(), redirect = `${url.origin}/auth/${provider}/callback`;
+    if (!client || (provider === 'github' && !env.GITHUB_SECRET)) return go('/#err=setup');
     if (step === 'start') {
       const state = id(), q = new URLSearchParams({ client_id: client, redirect_uri: redirect, response_type: 'code', state });
       if (P.scope) q.set('scope', P.scope);
       return go(P.auth + '?' + q, setCookie('st', state, 600));
     }
     const state = url.searchParams.get('state'), code = url.searchParams.get('code');
-    if (!code || !state || state !== cookie(req, 'st')) return go('/#err=' + provider);
+    if (!code) return go('/#err=' + encodeURIComponent(url.searchParams.get('error') || 'cancelled'));
+    if (!state || state !== cookie(req, 'st')) return go('/#err=state');
     try {
       const key = `o:${provider}:${await identify(provider, code, redirect, env)}`, ticket = id();
       kv.put('t:' + ticket, { key, exp: Date.now() + 6e5 });
       return go('/#social', setCookie('gt', ticket, 600), setCookie('st', '', 0));
-    } catch (e) { console.error(e); return go('/#err=' + provider); }
+    } catch (e) { console.error(e); return go('/#err=' + encodeURIComponent(e.message)); }
   }
 
   // Social sign-in, recovery email and password reset.
@@ -284,16 +286,17 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), store = env.STORE.get(env.STORE.idFromName('main'));
     if (/^\/(api|auth)\//.test(url.pathname)) return store.fetch(req);
-    let html = page;
+    let html = page, status = url.pathname === '/' ? 200 : 404;
     // Link previews (Discord and so on) get the profile owner's name.
     const m = url.pathname.match(/^\/([a-z0-9_.]{3,20})$/);
     if (m) {
       const r = await store.fetch(new Request(url.origin + '/api/name/' + m[1]));
       if (r.ok) {
+        status = 200;
         const title = `${(await r.json()).name} made a website for their profile!`.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
         html = html.replace('<title>nex.gust</title>', () => `<title>${title}</title><meta property="og:title" content="${title}"><meta property="og:url" content="${url.origin}/${m[1]}"><meta property="og:description" content="Take their quiz and leave them a message.">`);
       }
     }
-    return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   }
 };
