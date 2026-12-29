@@ -274,7 +274,7 @@ function games(p,name){
   }
   if(p.opens||p.extra?.spaceOpen){
     const always=!!p.extra?.spaceOpen&&!(p.opens>Date.now()),open=!always&&p.opens<=Date.now();
-    const s=add(`<h2>🚀 Space messages</h2><div>${p.stickers.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`+(open?`<p>The capsule has landed. ${esc(p.name)} can read it now.</p>`:`<p>${p.stickers.length} floating. ${always?'Only '+esc(p.name)+' can read them.':'Sealed until '+new Date(p.opens).toLocaleDateString()+' ('+until(p.opens)+' left).'}</p><form><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" placeholder="A memory, wish or prediction" required></textarea><input name="song" type="url" placeholder="Song link (optional)"><select name="sticker">${['⭐','🚀','🪐','🌙','☄️','👽','💌','🫂'].map(x=>`<option>${x}</option>`).join('')}</select><button>Launch message</button></form>`),'space');
+    const s=add(`<h2>${ic('planet')} Space messages</h2><div>${p.stickers.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`+(open?`<p>The capsule has landed. ${esc(p.name)} can read it now.</p>`:`<p>${p.stickers.length} floating. ${always?'Only '+esc(p.name)+' can read them.':'Sealed until '+new Date(p.opens).toLocaleDateString()+' ('+until(p.opens)+' left).'}</p><form><input name="from" maxlength="30" placeholder="Your name (empty stays anonymous)"><textarea name="text" maxlength="500" placeholder="A memory, wish or prediction" required></textarea><input name="song" type="url" placeholder="Song link (optional)"><select name="sticker">${['⭐','🚀','🪐','🌙','☄️','👽','💌','🫂'].map(x=>`<option>${x}</option>`).join('')}</select><button>Launch message</button></form>`),'space');
     $('#msgs').append(s);
     const f=s.querySelector('form');
     if(f)f.onsubmit=async e=>{e.preventDefault();try{await api('capsule/'+name,Object.fromEntries(new FormData(f)));const v=document.createElement('span');v.textContent=f.sticker.value;s.querySelector('div').append(v);f.reset();alert('Launched into space.')}catch(x){alert(x.message)}};
@@ -297,7 +297,7 @@ function wheel(box,input){
 }
 function spacePage(d){
   onhashchange=()=>edit();app.className='';scrollTo(0,0);document.title='Space messages | nex.gust by Nexero';
-  app.innerHTML=`<button id="back">‹ Back</button><section class="space"><h1>🚀 Space messages</h1></section>${d.capsule.map(m=>`<section><h2>${esc(m.sticker)} ${esc(m.from||'Anonymous')}</h2><p>${esc(m.text)}</p>${m.song?`<a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-id="${esc(m.id)}">Delete</button></section>`).join('')||'<section>Nothing has landed yet.</section>'}`;
+  app.innerHTML=`<button id="back">‹ Back</button><section class="space"><h1>${ic('planet')} Space messages</h1></section>${d.capsule.map(m=>`<section><h2>${esc(m.sticker)} ${esc(m.from||'Anonymous')}</h2><p>${esc(m.text)}</p>${m.song?`<a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-id="${esc(m.id)}">Delete</button></section>`).join('')||'<section>Nothing has landed yet.</section>'}`;
   $('#back').onclick=()=>{history.replaceState(null,'','/#inbox');edit()};
   app.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.id,null,'DELETE');spacePage(await api('me'))});
 }
@@ -479,7 +479,7 @@ async function edit(){
   <label class="sw"><input type="checkbox" id="seal"${d.opens?' checked':''}>Seal until an opening date</label>
   <div id="when"><p>Opening date</p><div id="wheel" class="wheel"></div><input type="hidden" name="opens" value="${local(d.opens)}"></div>
   <p>Changing questions clears those scores. The opening date locks once a message is inside.</p><button>Save page</button></form></section>
-  <section><h2>Messages for you</h2>${d.inbox.map(m=>`<div class="msg"><b>${esc(m.from||'Anonymous')}</b> · ${new Date(m.at).toLocaleDateString()}<br>${esc(m.text)}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>No messages yet. Share your page to get some.</p>'}</section><section><h2>🚀 Space messages</h2><button type="button" id="openSpace"${d.sealedCount?' disabled':''}>Open space messages (${d.capsule.length})</button>${d.sealedCount?`<p>${d.sealedCount} sealed. ${until(d.opens)} to go.</p>`:''}</section>
+  <section><h2>Messages for you</h2>${d.inbox.map(m=>`<div class="msg"><b>${esc(m.from||'Anonymous')}</b> · ${new Date(m.at).toLocaleDateString()}<br>${esc(m.text)}<button data-del="${m.id}">Delete</button></div>`).join('')||'<p>No messages yet. Share your page to get some.</p>'}</section><section><h2>${ic('planet')} Space messages</h2><button type="button" id="openSpace"${d.sealedCount?' disabled':''}>Open space messages (${d.capsule.length})</button>${d.sealedCount?`<p>${d.sealedCount} sealed. ${until(d.opens)} to go.</p>`:''}</section>
   <section>${picks('Friend test results',d.board,d.quiz)}${picks('Vault attempts',d.tries,d.vault)}</section><button id="out">Log out</button>`;
   const f=$('#f');
   $('#openSpace').onclick=()=>spacePage(d);
@@ -603,5 +603,164 @@ function route(){
   else if(location.hash.startsWith('#err=')){auth();const c=decodeURIComponent(location.hash.slice(5));$('#err').textContent=AUTH[c]||'GitHub sign-in failed: '+c}
   else token?edit():auth();
 }
+</script><style>
+*{transition:background-color .15s,color .15s,scale .15s,translate .15s,opacity .15s}
+section,.hero,.tile,.link,.group{animation-duration:.22s!important;animation-delay:0s!important}
+.group,#home{animation:rise .2s ease-out}
+input[type=checkbox]{background:#48484a}input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:checked::after{background:var(--bg)}
+nav.dash .sub{margin:-3px 0;padding-top:5px;padding-bottom:5px;color:#aeaeb2}nav.dash .sub.on{background:none;color:#636366;font-weight:700}
+@media(min-width:1025px){nav.dash{gap:2px}}
+nav.dash a{animation:rise .18s ease-out}
+.stat,.row{cursor:pointer}@media(hover:hover){.stat:hover,.row:hover{scale:1.04}}
+#side:not([hidden]){animation:slide .18s ease-out}@keyframes slide{from{translate:100% 0}}
+#peek,#peek:hover,#peek.open{background:none;border:0;color:var(--text);width:30px;height:44px}#peek svg{width:24px;height:24px}#peek.open svg{rotate:180deg}
+#unsaved{position:fixed;left:50%;translate:-50% 0;bottom:84px;z-index:8;display:flex;gap:8px;align-items:center;padding:8px 8px 8px 16px;border-radius:14px;background:var(--card);border:1px solid #8886;box-shadow:0 8px 30px #0008;white-space:nowrap;font-size:.9rem;animation:rise .18s ease-out}
+#unsaved button{width:auto;margin:0;padding:6px 14px}#unsaved .no{background:#8884;color:var(--text)}
+#f button:not([type]){display:none}
+.msg:has(>details){display:flex;gap:10px;align-items:flex-start}.msg>details{flex:1}.msg:has(>details)>button{width:auto}
+#back{position:fixed;top:10px;right:10px;width:42px;height:42px;border-radius:50%;padding:0;z-index:8;display:grid;place-content:center}
+#bar{position:fixed;right:14px;bottom:14px;z-index:8;display:flex;gap:8px}#bar button{width:auto;margin:0;box-shadow:0 6px 20px #0008}
+body.building #mode{display:none}main:has(#bar){padding-bottom:90px}
+.assets{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.asset .file{flex-direction:column;justify-content:center;text-align:center;height:150px;margin:0;border-style:solid;background-size:cover;background-position:center;overflow:hidden}
+.asset .file span{background:#000a;color:#fff;border-radius:10px;padding:4px 8px}.asset button{padding:4px;margin:4px 0}
+.icongrid{display:flex;flex-wrap:wrap;gap:10px}.icongrid button{width:auto;min-width:54px;height:54px;margin:0;border-radius:14px;background:#8882;color:var(--text);font-size:.75rem}.icongrid .ic{width:26px;height:26px}
+.gone{display:none!important}
+main.wide{max-width:760px}main.wide .grid{display:block}main.wide .hero{background:none;border:0;box-shadow:none;backdrop-filter:none}
+main.wide .hero .av{width:150px;height:150px;border:0}
+.socials{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;margin:14px 0}.socials a{color:var(--text);font-size:.9rem;filter:drop-shadow(0 0 8px var(--text))}.socials .ic{width:34px;height:34px}
+#meta{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;gap:18px;overflow-x:auto;padding:12px 16px calc(12px + env(safe-area-inset-bottom));font-size:.85rem;white-space:nowrap;background:linear-gradient(#0000,var(--bg))}
+#seek{padding:0}.ctl{display:flex;gap:8px;align-items:center}
+.gb h2{margin:0}.gb form{display:none}.gb.open form{display:block}.gb .sign{border-radius:99px;background:var(--text);color:var(--bg)}
+.gb span,.space span{display:none}
+.note{display:flex;gap:12px}.note i{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-content:center;background:#8884;font-style:normal;font-weight:700}
+</style>
+<script>
+SOCIALS.push('pinterest','reddit','facebook','whatsapp','telegram','paypal');
+const SI=['spotify','roblox','twitch','snapchat','steam','pinterest','reddit','facebook','paypal','claude'];
+const baseIc=ic;
+ic=(n,cls='')=>SI.includes(n)?`<span class="ic ${cls}" data-n="${n}" aria-hidden="true" style="--i:url('https://cdn.jsdelivr.net/npm/simple-icons@14.0.0/icons/${n}.svg')"></span>`:baseIc(n,cls);
+BRANDS.push(...SI);
+const chev=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const LEFT='M15 4.34 8.57 12 15 19.66';
+
+const baseEdit=edit;
+edit=async function(){
+  document.body.classList.remove('building');
+  await baseEdit();
+  const f=$('#f');if(!f)return;
+  const d=await api('me'),p=d.page,show=onhashchange;
+  const nav=$('.dash'),cust=$('.dash a[href="#look"]');
+  [...cust.childNodes].forEach(n=>{if(n.nodeType===3&&n.textContent.includes('Customize'))n.textContent='Personalization'});
+  $('#home').innerHTML=$('#home').innerHTML.replace('Customize page','Personalization');
+  cust.href='#look-assets';
+  cust.onclick=e=>{if(location.hash.startsWith('#look')){e.preventDefault();nav.classList.toggle('drop')}};
+  cust.insertAdjacentHTML('afterend','<a class="sub" href="#look-assets">Assets</a><a class="sub" href="#look-links">Links</a>');
+  const group=(key,title,html)=>{const g=document.createElement('div');g.className='group';g.dataset.p='look';g.dataset.sub=key;g.innerHTML=`<h2>${title}</h2>${html}`;f.insertBefore(g,f.querySelector('button:not([type])'));return g};
+  // Assets uploader: one card per file, with a preview and a remove button.
+  const assets=group('assets','Assets uploader','<div class="assets"></div>').lastElementChild;
+  for(const [id,title,key] of [['background','Background','background'],['au','Audio','audio'],['avatar','Profile avatar','avatar'],['cur','Custom cursor','cursor'],['banner','Banner','banner']]){
+    const label=f.querySelector('#'+id).closest('label'),card=document.createElement('div'),top=['background','avatar','banner'].includes(key),value=top?p[key]:p.extra?.[key];
+    card.className='asset';card.innerHTML=`<b>${title}</b>`;card.append(label);
+    if(value){
+      if(typeof value==='string'&&value.startsWith('data:image/'))label.style.backgroundImage=`url("${value}")`;
+      const x=document.createElement('button');x.type='button';x.textContent='✕ Remove';
+      x.onclick=async()=>{const page=top?{...p,[key]:''}:{...p,extra:{...p.extra,[key]:''}};await api('me',{...page,quiz:d.quiz,vault:d.vault,secret:d.secret,opens:d.opens},'PUT');edit()};
+      card.append(x);
+    }
+    assets.append(card);
+  }
+  // Links: pick an icon, then type the address. The old fields stay hidden and hold the values.
+  const links=f.elements.links;links.closest('label').classList.add('gone');f.querySelector('details').classList.add('gone');
+  const box=group('links','Link your social media profiles',`<p>Pick one to add it to your profile.</p><div class="icongrid">${SOCIALS.map(k=>`<button type="button" data-s="${k}" title="${k}" aria-label="${k}">${BRANDS.includes(k)?ic(k):k}</button>`).join('')}<button type="button" data-s="">Custom URL</button></div><div id="adder" hidden><input id="lab" maxlength="30" placeholder="Label"><input id="url" type="url" placeholder="https://"><button type="button" id="add">Add link</button></div><div id="mine"></div>`);
+  const q=s=>box.querySelector(s);let pick='';
+  const rows=()=>links.value.split('\n').filter(s=>s.trim());
+  const changed=()=>{links.dispatchEvent(new Event('change',{bubbles:true}))};
+  const list=()=>{
+    const all=[...SOCIALS.filter(k=>f.elements['s_'+k].value).map(k=>({k,t:k,u:f.elements['s_'+k].value})),...rows().map((r,n)=>{const [a,...b]=r.split('|');return {n,t:b.length?a.trim():'Custom URL',u:(b.length?b.join('|'):a).trim()}})];
+    q('#mine').innerHTML=all.map((l,i)=>`<div class="row">${ic(BRANDS.includes(l.k)?l.k:'link-circle')}<span style="flex:1;overflow-wrap:anywhere"><b>${esc(l.t)}</b><br>${esc(l.u)}</span><a href="" data-e="${i}">Edit</a><a href="" data-r="${i}">Delete</a></div>`).join('');
+    q('#mine').onclick=e=>{const {e:ed,r}=e.target.dataset;if(ed===undefined&&r===undefined)return;e.preventDefault();const l=all[ed??r];
+      if(ed!==undefined)open(l.k||'',l.k?l.u:l.u,l.t);
+      if(l.k)f.elements['s_'+l.k].value='';else links.value=rows().filter((_,n)=>n!==l.n).join('\n');changed();list()};
+  };
+  const open=(k,u='',t='')=>{pick=k;q('#adder').hidden=false;q('#lab').hidden=!!k;q('#lab').value=k?'':t;q('#url').value=u;q('#url').placeholder=k?`Your ${k} address, https://…`:'https://';q('#url').focus()};
+  box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>open(b.dataset.s));
+  q('#add').onclick=()=>{const u=q('#url').value.trim();if(!web(u))return alert('The address must start with https://');
+    if(pick)f.elements['s_'+pick].value=u;else links.value=[...rows(),(q('#lab').value.replace(/\|/g,'')||'Link')+' | '+u].join('\n');
+    q('#adder').hidden=true;changed();list()};
+  list();
+  // Unsaved changes popup.
+  const dirty=e=>{if(['q','url','lab','tag'].includes(e.target.id)||$('#unsaved'))return;
+    app.insertAdjacentHTML('beforeend','<div id="unsaved" role="status">You have unsaved changes!<button class="no">Cancel</button><button class="yes">Save</button></div>');
+    $('#unsaved .no').onclick=()=>edit();$('#unsaved .yes').onclick=()=>f.requestSubmit()};
+  f.addEventListener('input',dirty);f.addEventListener('change',dirty);
+  f.addEventListener('click',e=>{if(e.target.closest('#chips a,#chosen button,#found button,#resetc,.wheel'))dirty({target:f})});
+  // Overview cards can be clicked.
+  const go=['rename','page','#inbox','#inbox'];
+  app.querySelectorAll('.stat').forEach((c,i)=>{c.tabIndex=0;c.onclick=async()=>{
+    if(go[i]==='page')return location.href='/'+d.user;
+    if(go[i]!=='rename')return location.hash=go[i];
+    if($('#rename'))return;
+    $('.stats').insertAdjacentHTML('afterend',`<section id="rename"><h2>Change username and link</h2><form><input name="user" value="${esc(d.user)}" maxlength="20" required><p>Your old link will stop working.</p><button>Change username</button><p class="err" role="alert"></p></form></section>`);
+    on('#rename form','submit',async e=>{await api('rename',Object.fromEntries(new FormData(e.target)));edit()});
+  }});
+  const peek=$('#peek'),toggle=peek.onclick;peek.innerHTML=chev(LEFT);
+  peek.onclick=()=>{toggle();peek.innerHTML=chev(LEFT)};
+  show();
+};
+
+const baseBuilder=builder;
+builder=function(d){
+  baseBuilder(d);document.body.classList.add('building');
+  $('#back').innerHTML=chev(LEFT);$('#back').setAttribute('aria-label','Back');
+  const bar=document.createElement('div');bar.id='bar';bar.append($('#plus'),$('#done'));app.append(bar);
+};
+
+// Music player with a progress bar and previous, play and next.
+player=function(songs){
+  let i=0,bad=0;audio=new Audio();
+  const load=()=>{audio.src=songs[i].url||AUDIUS+songs[i].id+'/stream?app_name=nexgust';$('#song').textContent=songs[i].title;audio.play().catch(()=>{})};
+  const step=n=>{i=(i+n+songs.length)%songs.length;load()};
+  audio.onended=()=>step(1);audio.onplaying=()=>bad=0;audio.onerror=()=>{if(++bad<songs.length)step(1);else $('#song').textContent='Music could not load.'};
+  audio.onplay=()=>$('#play').textContent='❚❚';audio.onpause=()=>$('#play').textContent='▶';
+  audio.ontimeupdate=()=>{if($('#seek')&&audio.duration)$('#seek').value=audio.currentTime/audio.duration*100};
+  $('#play').onclick=()=>audio.paused?audio.play():audio.pause();$('#next').onclick=()=>step(1);
+  $('#play').parentElement.classList.add('ctl');
+  $('#song').insertAdjacentHTML('afterend','<input type="range" id="seek" value="0" max="100" aria-label="Song position">');
+  $('#seek').oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/100*audio.duration};
+  $('#play').insertAdjacentHTML('beforebegin','<button id="prev" aria-label="Previous song">⏮</button>');$('#prev').onclick=()=>step(-1);
+  $('#play').parentElement.classList.remove('ctl');load();
+};
+
+// Profile layout: avatar, name, description and icons in the middle, details along the bottom.
+const baseVisit=visit;
+visit=async function(name){
+  document.body.classList.remove('building');
+  await baseVisit(name);
+  const p=await api('peek/'+name).catch(()=>api('page/'+name)),x=p.extra||{},hero=$('.hero');
+  const soc=SOCIALS.filter(k=>web(x.socials?.[k]));
+  app.querySelectorAll('.pane[data-tab=profile]>p,.views').forEach(e=>e.remove());
+  [...app.querySelectorAll('.pane[data-tab=profile]>section')].forEach(s=>{const h=s.querySelector('h2')?.textContent;if(h==='About me'||h==='Find me')s.remove()});
+  if(x.about)hero.querySelector('p').textContent=x.about;
+  hero.insertAdjacentHTML('beforeend',`<div class="socials">${soc.map(k=>`<a href="${esc(x.socials[k])}" target="_blank" rel="noopener noreferrer" title="${k}" aria-label="${k}">${BRANDS.includes(k)?ic(k):k}</a>`).join('')}</div>`);
+  const meta=[[ 'eye',String(p.views)],['user',x.pronouns],['settings',x.occupation],['home-2',x.location],['planet',p.joined?'joined '+new Date(p.joined).toLocaleDateString(undefined,{month:'short',year:'numeric'}):'']];
+  app.insertAdjacentHTML('beforeend',`<div id="meta">${meta.filter(m=>m[1]).map(m=>`<span>${ic(m[0])} ${esc(m[1])}</span>`).join('')}</div>`);
+  // Leave out empty boxes.
+  if(!$('#stats .scores'))$('#stats')?.remove();
+  if($('#games')?.textContent==='No quiz here yet.')$('#games').remove();
+  // Space messages styled as a guestbook.
+  const gb=$('.space');
+  if(gb){gb.classList.add('gb');const h=gb.querySelector('h2');h.innerHTML=ic('planet')+' guestbook';h.insertAdjacentHTML('afterend',`<p>leave ${esc(p.name)} a note</p>`);
+    const form=gb.querySelector('form');if(form){form.insertAdjacentHTML('beforebegin','<button class="sign">sign the guestbook</button>');form.previousElementSibling.onclick=()=>gb.classList.toggle('open')}}
+};
+
+const ago=t=>{if(!t)return '';const m=(Date.now()-t)/6e4;return m<60?Math.max(1,Math.floor(m))+'m ago':m<1440?Math.floor(m/60)+'h ago':m<10080?Math.floor(m/1440)+'d ago':Math.floor(m/10080)+'w ago'};
+spacePage=function(d){
+  onhashchange=()=>edit();app.className='';scrollTo(0,0);document.title='Space messages | nex.gust by Nexero';
+  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1>${ic('planet')} guestbook</h1><p>notes left for you</p>${d.capsule.map(m=>`<section class="note"><i>${esc([...(m.from||'?')][0])}</i><div style="flex:1"><b>${esc(m.from||'Anonymous')}</b> <small>${ago(m.at)}</small><br>${esc(m.text)}${m.song?`<br><a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-id="${esc(m.id)}">Delete</button></div></section>`).join('')||'<section>Nothing has landed yet.</section>'}`;
+  $('#back').onclick=()=>{history.replaceState(null,'','/#inbox');edit()};
+  app.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.id,null,'DELETE');spacePage(await api('me'))});
+};
 route();
-</script></body></html>
+</script>
+</body></html>
