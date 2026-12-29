@@ -112,6 +112,11 @@ function api(kv, method, parts, b, token, ip) {
     return { token: t, user: n };
   }
 
+  // Top 10 by views. Pages that hide their view count are left out.
+  if (method === 'GET' && route === 'top') return { top: [...kv.list({ prefix: 'u:' })]
+    .map(([k, u]) => ({ user: k.slice(2), name: u.page.name, views: u.views, hide: u.page.extra?.showViews === false }))
+    .filter(e => !e.hide && e.views > 0).sort((x, y) => y.views - x.views).slice(0, 10).map(({ hide, ...e }) => e) };
+
   if (route === 'me') {
     if (!me) fail(401, 'Log in first.');
     const u = load(me);
