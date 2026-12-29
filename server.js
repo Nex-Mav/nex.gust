@@ -78,9 +78,9 @@ function limited(key, max) {
   return a.length > max;
 }
 const fail = (code, msg) => { throw { code, msg }; };
-const shuffled = list => list.map(q => ({ q: q.q, options: [...q.a].sort(() => Math.random() - .5) }));
-const cleanQuiz = v => (Array.isArray(v) ? v : []).slice(0, 25)
-  .map(q => ({ q: str(q.q, 150), a: [...new Set((Array.isArray(q.a) ? q.a : []).map(x => str(x, 80)).filter(Boolean))].slice(0, 5) }))
+const shuffled = list => list.map(q => ({ q: q.q, img: q.img, options: q.tf ? ['True', 'False'] : [...q.a].sort(() => Math.random() - .5) }));
+const cleanQuiz = v => (Array.isArray(v) ? v : []).slice(0, 50)
+  .map(q => ({ img: /^[0-9a-f]{32}$/.test(q.img) ? q.img : '', tf: !!q.tf, q: str(q.q, 150), a: [...new Set((Array.isArray(q.a) ? q.a : []).map(x => str(x, 80)).filter(Boolean))].slice(0, 5) }))
   .filter(q => q.q && q.a.length > 1);
 const scores = list => (list || []).slice(0, 20).map(e => ({ who: e.who, score: e.score, total: e.total }));
 const sealed = u => u.opens > Date.now();
@@ -131,6 +131,8 @@ function api(kv, method, parts, b, token, ip) {
         angle: Math.min(360, Math.max(0, +b.angle || 0)), power: Math.min(20, Math.max(1, +b.power || 8)) };
       const quiz = cleanQuiz(b.quiz), vault = cleanQuiz(b.vault).slice(0, 10).map(q => ({ q: q.q, a: q.a.slice(0, 2) }));
       if (JSON.stringify(quiz) !== JSON.stringify(u.quiz)) { u.quiz = quiz; u.board = []; }
+      const used = new Set(quiz.map(q => `qi:${me}:${q.img}`));
+      for (const [key] of [...kv.list({ prefix: `qi:${me}:` })]) if (!used.has(key)) kv.delete(key);
       if (JSON.stringify(vault) !== JSON.stringify(u.vault || [])) { u.vault = vault; u.tries = []; }
       u.secret = str(b.secret, 500).replace(/(https?:\/\/|www\.)\S+/gi, '[link removed]');
       // The date is locked while sealed messages are waiting.
@@ -147,6 +149,7 @@ function api(kv, method, parts, b, token, ip) {
   const u = /^[a-z0-9_.]{3,20}$/.test(name || '') ? load(name) : null;
   if (!u) fail(404, 'No page with that name.');
   if (method === 'GET' && route === 'name') return { name: u.page.name };
+  if (method === 'GET' && route === 'peek' && me === name) return publicPage(name, u);
   if (method === 'GET' && route === 'page') { u.views++; store(name, u); return publicPage(name, u); }
   if (method === 'POST' && route === 'message') {
     if (limited('msg' + ip, 5)) fail(429, 'Slow down a little.');
@@ -185,7 +188,7 @@ function api(kv, method, parts, b, token, ip) {
     if (!who || !u.quiz.length) fail(400, 'Enter your name first.');
     const score = u.quiz.filter((q, i) => q.a[0] === ans[i]).length, pct = Math.round(100 * score / u.quiz.length);
     const message = pick(u, pct >= 80 ? 'high' : pct >= 50 ? 'mid' : 'low');
-    u.board.push({ id: id(), who, score, total: u.quiz.length, picks: ans.slice(0, 25).map(x => str(x, 80)) });
+    u.board.push({ id: id(), who, score, total: u.quiz.length, picks: ans.slice(0, 50).map(x => str(x, 80)) });
     u.board.sort((x, y) => y.score - x.score); u.board.length = Math.min(u.board.length, 50); store(name, u);
     return { score, total: u.quiz.length, message, verdict: pct >= 80 ? 'Real friend' : pct >= 50 ? 'Good friend' : 'Fake friend', right: u.quiz.map((q, i) => q.a[0] === ans[i]), board: scores(u.board) };
   }
@@ -265,6 +268,23 @@ export class Store extends DurableObject {
   }
 
   // Uploaded audio is split into pieces to stay under the per-value limit.
+  picture(req, [, name, pic], raw, reply) {
+    const kv = this.ctx.storage.kv;
+    if (req.method === 'POST') {
+      const t = req.headers.get('Authorization') || '', n = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t);
+      if (!n) return reply(401, { error: 'Log in first.' });
+      const data = image(JSON.parse(raw || '{}').data);
+      if (!data || data.length > 4e5) return reply(400, { error: 'That image could not be used.' });
+      if ([...kv.list({ prefix: `qi:${n}:` })].length >= 120) return reply(400, { error: 'Too many images. Save your quiz first.' });
+      const key = id(); kv.put(`qi:${n}:${key}`, data);
+      return reply(200, { id: key });
+    }
+    const data = kv.get(`qi:${name}:${pic}`);
+    if (!data) return reply(404, { error: 'No image.' });
+    const [head, body] = data.split(',');
+    return new Response(Buffer.from(body, 'base64'), { headers: { 'Content-Type': head.slice(5).split(';')[0], 'X-Content-Type-Options': 'nosniff' } });
+  }
+
   audio(req, name, raw, reply) {
     const kv = this.ctx.storage.kv;
     if (req.method === 'POST') {
@@ -293,6 +313,7 @@ export class Store extends DurableObject {
       const url = new URL(req.url);
       if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
       const parts = url.pathname.slice(5).split('/');
+      if (parts[0] === 'qimg') return this.picture(req, parts, raw, reply);
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
       if (req.method === 'POST' && ['ticket', 'claim', 'email', 'forgot', 'reset'].includes(parts[0]))
         return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
