@@ -150,6 +150,7 @@ function api(kv, method, parts, b, token, ip) {
   if (method === 'GET' && route === 'page') { u.views++; store(name, u); return publicPage(name, u); }
   if (method === 'POST' && route === 'message') {
     if (limited('msg' + ip, 5)) fail(429, 'Slow down a little.');
+    if (u.page.extra?.msgs === false) fail(403, 'Messages are turned off.');
     const text = str(b.text, 500);
     if (!text) fail(400, 'Write a message first.');
     u.inbox.unshift({ id: id(), from: str(b.from, 30), text, at: Date.now() });
@@ -263,6 +264,27 @@ export class Store extends DurableObject {
     return session(r.n);
   }
 
+  // Uploaded audio is split into pieces to stay under the per-value limit.
+  audio(req, name, raw, reply) {
+    const kv = this.ctx.storage.kv;
+    if (req.method === 'POST') {
+      const t = req.headers.get('Authorization') || '', n = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t);
+      if (!n) return reply(401, { error: 'Log in first.' });
+      const data = String(JSON.parse(raw || '{}').data || '');
+      if (!/^data:audio\/(mpeg|mp3|ogg|wav|mp4|x-m4a);base64,[A-Za-z0-9+/=]+$/.test(data)) return reply(400, { error: 'Use an MP3, M4A, OGG or WAV file.' });
+      for (let i = 0; i < 4; i++) kv.put(`au:${n}:${i}`, data.slice(i * 13e5, (i + 1) * 13e5));
+      return reply(200, { ok: true });
+    }
+    const data = [0, 1, 2, 3].map(i => kv.get(`au:${name}:${i}`) || '').join('');
+    if (!data) return reply(404, { error: 'No audio.' });
+    const [head, body] = data.split(','), bytes = Buffer.from(body, 'base64');
+    const headers = { 'Content-Type': head.slice(5).split(';')[0], 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+    const m = (req.headers.get('Range') || '').match(/^bytes=(\d+)-(\d*)$/);
+    if (!m || +m[1] >= bytes.length) return new Response(bytes, { headers });
+    const end = Math.min(+(m[2] || bytes.length - 1), bytes.length - 1);
+    return new Response(bytes.subarray(+m[1], end + 1), { status: 206, headers: { ...headers, 'Content-Range': `bytes ${m[1]}-${end}/${bytes.length}` } });
+  }
+
   async fetch(req) {
     const reply = (status, data) => Response.json(data, { status, headers: { 'X-Content-Type-Options': 'nosniff' } });
     try {
@@ -271,6 +293,7 @@ export class Store extends DurableObject {
       const url = new URL(req.url);
       if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
       const parts = url.pathname.slice(5).split('/');
+      if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
       if (req.method === 'POST' && ['ticket', 'claim', 'email', 'forgot', 'reset'].includes(parts[0]))
         return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
       return reply(200, api(this.ctx.storage.kv, req.method, parts, JSON.parse(raw || '{}') || {},
