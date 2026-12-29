@@ -969,6 +969,23 @@ edit=async function(){
   nav.querySelector('a[href="#account"]').insertAdjacentHTML('beforebegin',`<a href="/#admin" id="adminlink">${ic('shield-user')}Admin</a>`);
   $('#adminlink').onclick=e=>{e.preventDefault();adminPage()};
 };
+</script>
+<script>
+// Saving reloads the dashboard, so remember where each section was scrolled to.
+const spots={};
+const remember=()=>{if(document.querySelector('.dash'))spots[location.hash]=scrollY};
+for(const type of ['click','submit','change'])document.addEventListener(type,remember,true);
+const spotEdit=edit;
+edit=async function(){
+  const y=spots[location.hash]||0,jump=window.scrollTo;
+  app.style.minHeight=y+innerHeight+'px';window.scrollTo=()=>{};
+  try{await spotEdit()}finally{window.scrollTo=jump;jump.call(window,0,y);app.style.minHeight=''}
+};
 route();
 </script>
+<style>
+#back,#back:hover{left:10px;right:auto;top:10px;background:#000;color:#fff;border:1px solid #fff5}
+#back svg{width:22px;height:22px}
+body:has(#back) #mode{right:10px}main:has(#back){padding-top:64px}
+</style>
 </body></html>
