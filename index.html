@@ -69,8 +69,17 @@ section,.hero,.tile,.link{animation:rise .6s cubic-bezier(.2,.8,.2,1) backwards}
 .tile .ic,.icons .ic{width:1.8rem;height:1.8rem}.about-icon.ic{width:2rem;height:2rem;margin:0 auto 12px}
 [hidden]{display:none!important}
 dialog{width:min(420px,92vw);border:1px solid color-mix(in srgb,var(--text) 20%,transparent);border-radius:28px;background:var(--card);color:var(--text);padding:20px}dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}
-nav.dash{display:flex;flex-wrap:wrap}nav.dash a{min-width:30%;font-size:.9rem}main:has(.dash){padding-bottom:130px}
-@media(min-width:1025px){nav.dash{top:12px;bottom:auto;max-width:640px;margin:auto}nav.dash a{min-width:0}main:has(.dash){padding:80px 16px 16px}}
+main:has(.dash){max-width:1280px;padding:16px 16px 110px}
+nav.dash{display:flex;overflow-x:auto}nav.dash a{flex:none;display:flex;gap:10px;align-items:center;padding:10px 14px}nav.dash strong,nav.dash .side{display:none}nav.dash button{width:auto;flex:none;margin:0}
+@media(min-width:1025px){main:has(.dash){padding:16px 32px 32px 272px;max-width:none}
+nav.dash{flex-direction:column;top:0;bottom:0;left:0;right:auto;width:240px;border-radius:0 28px 28px 0;padding:20px 14px;background:var(--card);overflow-y:auto}
+nav.dash strong{display:block;font-size:1.5rem;padding:0 14px 16px}nav.dash .side{display:flex;margin-top:auto;border:1px solid color-mix(in srgb,var(--text) 25%,transparent)}nav.dash button{width:100%}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.stat{background:var(--card);border:1px solid color-mix(in srgb,var(--text) 15%,transparent);border-radius:22px;padding:18px;overflow-wrap:anywhere}.stat div{display:flex;justify-content:space-between}.stat b{display:block;font-size:1.8rem;margin-top:12px}.stat small{opacity:.65}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
+progress{width:100%;height:18px;accent-color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:16px;background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text);text-decoration:none}.row.ok{background:color-mix(in srgb,var(--text) 18%,transparent)}
+.file{display:flex;gap:14px;align-items:center;padding:14px;margin:10px 0;border:1px dashed color-mix(in srgb,var(--text) 40%,transparent);border-radius:16px;cursor:pointer;position:relative}.file>.ic{width:2.2rem;height:2.2rem;flex:none}.file small{display:block;opacity:.65}.file input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:2px solid var(--accent)}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -114,11 +123,15 @@ function banner(c,p){
   };
   img.src=p.banner;
 }
-function shrink(file,max){return new Promise((ok,no)=>{
+const SIZES={avatar:[400,400],banner:[1600,520],background:[1920,1080]};
+function shrink(file,[w,h]){return new Promise((ok,no)=>{
   const i=new Image();i.onerror=()=>no(Error('That file is not an image.'));
-  i.onload=()=>{const k=Math.min(1,max/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85))};
+  i.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const k=Math.max(w/i.width,h/i.height);
+    c.getContext('2d').drawImage(i,(w-i.width*k)/2,(h-i.height*k)/2,i.width*k,i.height*k);
+    let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>14e5&&q>.3)d=c.toDataURL('image/jpeg',q-=.1);ok(d)};
   i.src=URL.createObjectURL(file);
 })}
+const picker=(id,label)=>`<label class="file">${ic('add-circle')}<span>Choose file for ${label}<small>${SIZES[id].join(' × ')} px. Other sizes are cropped to fit.</small></span><input type="file" accept="image/*" id="${id}"></label>`;
 const head=p=>`${p.banner?'<canvas></canvas>':''}<div class="hero center">${p.avatar?`<img class="av" alt="" src="${esc(p.avatar)}">`:''}<h1>${esc(p.name)}</h1><p>${esc(p.bio)}</p></div>`;
 const board=b=>`<h2>Leaderboard</h2>${b.length?'<ol>'+b.map(e=>`<li>${esc(e.who)}: ${e.score}/${e.total}</li>`).join('')+'</ol>':'<p>No scores yet. Be the first.</p>'}`;
 
@@ -331,11 +344,11 @@ async function edit(){
   ${sliders(x)}
   <label>Effect<select name="effect">${opts([['none','None'],['snow','Snow'],['rain','Rain'],['stars','Twinkling stars'],['fireflies','Fireflies'],['petals','Petals']],p.effect||'none')}</select></label>
   <label>Accent colour<input type="color" name="accent" value="${p.accent||'#ffffff'}"></label>
-  <label>Background picture<input type="file" accept="image/*" id="background"></label>
+  ${picker('background','background')}
   <label>Spotify playlist, album or song link<input name="spotify" value="${esc(p.spotify||'')}"></label>
   <label>Looping songs (up to 5), from Audius as used by <a href="https://nex-instant.edgeone.dev/" target="_blank" rel="noopener">nex.instant</a><input id="q" placeholder="Search a song or artist"></label>
   <button type="button" id="find">Search songs</button><div id="found"></div><div id="chosen"></div>
-  <label>Profile picture<input type="file" accept="image/*" id="avatar"></label><label>Banner<input type="file" accept="image/*" id="banner"></label>
+  ${picker('avatar','profile picture')}${picker('banner','banner')}
   <label>Banner motion<select name="motion">${opts([['off','Off'],['wave','Waving flag'],['sway','Gentle sway'],['gust','Gusts when hovered']],p.motion)}</select></label>
   <label>Wind direction (0° is rightwards, 90° is down)<input type="range" name="angle" min="0" max="360" value="${p.angle}"></label>
   <label>Wind strength<input type="range" name="power" min="1" max="20" value="${p.power}"></label>
@@ -373,7 +386,8 @@ async function edit(){
     }catch{out.textContent='Song search did not respond. Try again.'}
   };
   $('#find').onclick=find;$('#q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}};
-  f.addEventListener('change',async e=>{try{if(e.target.type==='file'&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],e.target.id==='avatar'?300:e.target.id==='background'?1600:1200);preview()}catch(x){alert(x.message)}});
+  f.addEventListener('change',async e=>{try{if(e.target.type==='file'&&e.target.files[0])e.target.parentElement.querySelector('small').textContent=e.target.files[0].name+' chosen. Press Save page.';
+    if(e.target.type==='file'&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],SIZES[e.target.id]);preview()}catch(x){alert(x.message)}});
   on('#f','submit',async()=>{
     const rows=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
     await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:rows('quiz').map(([q,...a])=>({q,a})),vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
@@ -382,7 +396,7 @@ async function edit(){
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
   $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
   on('#sec','submit',async e=>{const r=await api('email',Object.fromEntries(new FormData(e.target)));e.target.reset();alert(r.saved?'Recovery email saved.':'Recovery email removed.')});
-  const PAGES=['profile','look','music','games','inbox','account'];
+  const PAGES=['home','profile','look','music','games','inbox','account'];
   const MAP={name:'profile',about:'profile',tag:'profile',email:'profile',avatar:'profile',theme:'look',dim:'look',effect:'look',accent:'look',background:'look',banner:'look',motion:'look',spotify:'music',q:'music',quiz:'games',vault:'games'};
   f.noValidate=true;let page='profile';
   for(const el of f.children){
@@ -392,10 +406,20 @@ async function edit(){
   const secs=app.querySelectorAll(':scope>section');
   [null,'inbox','inbox','inbox','account'].forEach((p,i)=>{if(p&&secs[i])secs[i].dataset.p=p});
   $('#out').dataset.p='account';
-  app.insertAdjacentHTML('beforeend',`<nav class="dash">${PAGES.map(t=>`<a href="#${t}">${t[0].toUpperCase()+t.slice(1)}</a>`).join('')}</nav>`);
-  const show=()=>{const t=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'profile';
+  const NAV={home:['Overview','home-2'],profile:['Profile','user'],look:['Customize','palette'],music:['Music','music-note'],games:['Games','gamepad'],inbox:['Inbox','letter'],account:['Account','settings']};
+  const done=[['Upload an avatar',p.avatar,'profile'],['Add a description',x.about,'profile'],['Add socials',Object.keys(x.socials||{}).length,'profile'],['Add tags',tagList(x).length,'profile'],['Reach 10 profile views',d.views>=10,'home']];
+  const pct=Math.round(100*done.filter(t=>t[1]).length/done.length);
+  const card=(title,icon,value,note)=>`<div class="stat"><div>${title}${ic(icon)}</div><b>${esc(value)}</b><small>${note}</small></div>`;
+  app.querySelector(':scope>h1').textContent='Dashboard';app.querySelector(':scope>p').remove();
+  $('#preview').insertAdjacentHTML('beforebegin',`<div id="home" data-p="home"><h2>Account overview</h2><div class="stats">
+    ${card('Username','pen',d.user,'Your page address')}${card('Profile views','eye',d.views||0,'All time')}${card('Messages','letter',d.inbox.length,'In your inbox')}${card('Quiz plays','gamepad',d.board.length+d.tries.length,'Friend test and vault')}</div>
+    <div class="cols"><section><h2>Profile completion</h2><progress max="100" value="${pct}"></progress><p>${pct}% completed</p>${done.map(t=>`<a class="row${t[1]?' ok':''}" href="#${t[2]}">${ic(t[1]?'check-circle':'add-circle')}${t[0]}</a>`).join('')}</section>
+    <section><h2>Manage your account</h2><a class="row" href="#profile">${ic('pen')}Change display name</a><a class="row" href="#look">${ic('palette')}Customize page</a><a class="row" href="#account">${ic('settings')}Account settings</a><a class="row" href="/${d.user}">${ic('square-top-down')}My page</a></section></div></div>`);
+  app.insertAdjacentHTML('beforeend',`<nav class="dash"><strong>nex.gust</strong>${PAGES.map(t=>`<a href="#${t}">${ic(NAV[t][1])}${NAV[t][0]}</a>`).join('')}<a class="side" href="/${d.user}">${ic('square-top-down')}My page</a></nav>`);
+  $('.dash').append($('#share'));
+  const show=()=>{const t=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'home';
     app.querySelectorAll('[data-p]').forEach(e=>e.hidden=e.dataset.p!==t);
-    secs[0].hidden=['inbox','account'].includes(t);$('#preview').hidden=!['profile','look'].includes(t);
+    secs[0].hidden=['home','inbox','account'].includes(t);$('#preview').hidden=!['profile','look'].includes(t);
     app.querySelectorAll('.dash a').forEach(a=>a.classList.toggle('on',a.hash==='#'+t));scrollTo(0,0)};
   onhashchange=show;show();
   $('#out').onclick=()=>{keep('');auth()};
