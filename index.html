@@ -795,7 +795,6 @@ edit=async function(){
 // Inside a preview frame, skip the "Click to enter" screen.
 const prevVisit=visit;
 visit=async function(name){await prevVisit(name);if(location.search==='?preview'){$('#enter')?.remove();document.getElementById('mode')?.remove()}};
-route();
 </script>
 <style>
 .tags .ic{padding:0;border:0}
@@ -828,4 +827,83 @@ nav.dash .chip button{width:36px;height:36px;padding:0;margin:0;background:none;
 #live{display:block;position:fixed;top:12px;right:12px;bottom:12px;width:400px;border:1px solid #8884;border-radius:28px;overflow:hidden}#live iframe{width:100%;height:100%;border:0;border-radius:0}
 #mode{right:424px}#unsaved{left:calc(50% - 80px)}}
 </style>
+<style>
+#app>*:not(nav):not(#live):not(#unsaved):not(#meta):not(#enter):not(#peek):not(#side){animation:blurin .25s ease-out}
+@keyframes blurin{from{opacity:0;filter:blur(10px)}}@media(prefers-reduced-motion:reduce){#app>*{animation:none!important}}
+.pills{display:flex;flex-wrap:wrap;gap:6px}.pills button{width:auto;flex:1;margin:0;background:#8882;color:var(--text)}.pills button.on{background:var(--text);color:var(--bg)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px}.bars i{flex:1;background:var(--text);border-radius:3px 3px 0 0;min-height:2px}
+.meter{margin:10px 0}.meter div{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}.meter i{display:block;height:4px;border-radius:9px;background:var(--text)}
+main.wide .hero .av{width:var(--av,150px);height:var(--av,150px)}main.wide .hero h1{font-size:var(--ns,2.2rem)}
+@media(min-width:700px){main.lay-side .hero{display:grid;grid-template-columns:auto 1fr;column-gap:28px;text-align:left;align-items:center}main.lay-side .hero .av{grid-row:span 6}main.lay-side .hero .socials{justify-content:flex-start}}
+main.lay-card .pane[data-tab=profile]{background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid #8884;border-radius:32px;padding:20px}
+</style>
+<script>
+const val=k=>$(`#f [data-x=${k}]`);
+const baseApi=api;
+api=(path,body,method)=>{
+  if(path==='me'&&method==='PUT'&&val('layout'))body={...body,extra:{...body.extra,layout:val('layout').value,av:+val('av').value,ns:+val('ns').value,showViews:val('showViews').checked,showJoined:val('showJoined').checked,countTitle:val('countTitle').value.trim(),countDate:val('countDate').value}};
+  return baseApi(path,body,method);
+};
+const pills=select=>{
+  const row=document.createElement('div');row.className='pills';
+  const draw=()=>{row.innerHTML=[...select.options].map(o=>`<button type="button" data-v="${o.value}" class="${o.value===select.value?'on':''}">${esc(o.text)}</button>`).join('')};
+  row.onclick=e=>{const v=e.target.dataset.v;if(v===undefined)return;select.value=v;select.dispatchEvent(new Event('change',{bubbles:true}));draw()};
+  draw();select.hidden=true;select.after(row);
+};
+const top5=(title,o,label=k=>k)=>{const l=Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  return `<section><h2>${title}</h2>${l.map(([k,n])=>`<div class="meter"><div><span>${esc(label(k))}</span><b>${n}</b></div><i style="width:${100*n/l[0][1]}%"></i></div>`).join('')||'<p>Nothing yet.</p>'}</section>`};
+const lastEdit=edit;
+edit=async function(){
+  await lastEdit();
+  const f=$('#f');if(!f)return;
+  const d=await api('me'),x=d.page.extra||{},show=onhashchange,end=()=>f.querySelector('button:not([type])');
+  const block=(cls,p,html)=>{const c=document.createElement('div');c.className=cls;c.dataset.p=p;c.innerHTML=html;f.insertBefore(c,end());return c};
+  const opt=(list,v)=>list.map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${n}</option>`).join('');
+  const sw=(k,t,note,on)=>`<label class="sw"><span style="flex:1">${t}<small style="display:block;opacity:.55">${note}</small></span><input type="checkbox" data-x="${k}"${on?' checked':''}></label>`;
+  block('group','look',`<h2>Layout</h2><select data-x="layout">${opt([['spotlight','Spotlight'],['side','Side by side'],['card','One card']],x.layout||'spotlight')}</select>
+    <label>Avatar size<input type="range" data-x="av" min="80" max="220" value="${+x.av||150}"></label><label>Name size<input type="range" data-x="ns" min="22" max="64" value="${+x.ns||35}"></label>
+    <h2>On your page</h2>${sw('showViews','View count','Show how many people visited.',x.showViews!==false)}${sw('showJoined','Join date','Show when you joined.',x.showJoined!==false)}`).dataset.sub='layout';
+  $('.dash a[href="#look-assets"]').insertAdjacentHTML('afterend','<a class="sub" href="#look-layout">Layout</a>');
+  pills(val('layout'));pills(f.elements.effect);pills(f.elements.userfx);
+  block('card','profile',`<h2>countdown</h2><p class="sub2">count down to something on your page.</p><input data-x="countTitle" maxlength="30" placeholder="Title, like New Year" value="${esc(x.countTitle||'')}"><input type="date" data-x="countDate" value="${esc(x.countDate||'')}">`);
+  const link=`${location.origin}/${d.user}`;
+  block('card','profile',`<h2>share</h2><p class="sub2">your page is live at this address.</p><input readonly value="${esc(link)}" aria-label="Your page address"><button type="button" id="copy">Copy</button>`);
+  $('#copy').onclick=async e=>{try{await navigator.clipboard.writeText(link);e.target.textContent='Copied'}catch{prompt('Copy this:',link)}};
+  $('.dash a[href="#inbox"]').insertAdjacentHTML('beforebegin',`<a href="#views">${ic('eye')}Views</a>`);
+  app.insertAdjacentHTML('beforeend','<div id="stats2" hidden></div>');
+  onhashchange=async()=>{
+    show();const on=location.hash==='#views',box=$('#stats2');box.hidden=!on;
+    app.querySelectorAll('.dash a').forEach(a=>{if(a.hash==='#views')a.classList.toggle('on',on)});
+    if(!on)return;
+    app.querySelectorAll(':scope>[data-p],:scope>section,#preview').forEach(e=>e.hidden=true);
+    app.querySelectorAll('.dash a[href="#home"]').forEach(a=>a.classList.remove('on'));
+    $('#head h2').textContent='views';$('#head p').textContent='page visits and link clicks.';
+    const s=await api('stats/'+d.user),days=Array.from({length:30},(_,i)=>new Date(Date.now()-(29-i)*864e5).toISOString().slice(0,10)),n=days.map(k=>s.days?.[k]||0),max=Math.max(1,...n);
+    const sum=a=>a.reduce((t,v)=>t+v,0),names=new Intl.DisplayNames(undefined,{type:'region'});
+    box.innerHTML=`<div class="stats">${[['All time',d.views],['Last 30 days',sum(n)],['Today',n[29]],['Link clicks',sum(Object.values(s.links||{}))]].map(([t,v])=>`<div class="stat"><div>${t}</div><b>${v||0}</b></div>`).join('')}</div>
+      <section><h2>Last 30 days</h2><div class="bars">${n.map((v,i)=>`<i style="height:${100*v/max}%" title="${days[i]}: ${v}"></i>`).join('')}</div></section>
+      <div class="cols">${top5('Where they come from',s.ref)}${top5('Countries',s.cc,k=>/^[A-Z]{2}$/.test(k)?names.of(k):k)}</div>${top5('Top links',s.links)}`;
+  };
+  onhashchange();
+};
+const lastVisit=visit;
+visit=async function(name){
+  await lastVisit(name);
+  const hero=$('.hero');if(!hero)return;
+  const preview=location.search==='?preview',p=await api('peek/'+name).catch(()=>api('page/'+name)),x=p.extra||{};
+  if(['side','card'].includes(x.layout))app.classList.add('lay-'+x.layout);
+  if(x.av)app.style.setProperty('--av',+x.av+'px');else app.style.removeProperty('--av');
+  if(x.ns)app.style.setProperty('--ns',+x.ns+'px');else app.style.removeProperty('--ns');
+  const spans=[...app.querySelectorAll('#meta span')];
+  if(x.showViews===false)spans[0]?.remove();
+  if(x.showJoined===false)spans.find(s=>s.textContent.trim().startsWith('joined'))?.remove();
+  if(x.countDate){const days=Math.ceil((new Date(x.countDate+'T00:00')-Date.now())/864e5);
+    hero.insertAdjacentHTML('afterend',`<section class="center"><small>${esc(x.countTitle||'Countdown')}</small><h2>${days>0?days+(days===1?' day':' days'):"it's here"}</h2></section>`)}
+  if(preview)return;
+  let ref='';try{const h=new URL(document.referrer).hostname;if(h!==location.hostname)ref=h}catch{}
+  api('stat/'+name,{ref}).catch(()=>{});
+  app.querySelectorAll('.pane[data-tab=profile] a[target=_blank]').forEach(a=>a.addEventListener('click',()=>api('stat/'+name,{link:a.getAttribute('href')}).catch(()=>{})));
+};
+route();
+</script>
 </body></html>
