@@ -103,7 +103,7 @@ function api(kv, method, parts, b, token, ip) {
     const n = str(b.user, 20).toLowerCase(), p = String(b.pass || '');
     if (!/^[a-z0-9_.]{3,20}$/.test(n) || n === 'api') fail(400, 'Username: 3-20 letters, numbers, _ or .');
     if (route === 'signup') {
-      if (kv.get('u:' + n)) fail(409, 'That username is taken.');
+      if (kv.get('u:' + n) || kv.get('del:' + n)) fail(409, 'That username is taken.');
       if (p.length < 8) fail(400, 'Password needs 8+ characters.');
       const salt = id();
       store(n, fresh(n, { salt, pw: hash(p, salt), mail: mailHash(b.email) }));
@@ -257,10 +257,11 @@ export class Store extends DurableObject {
         if (route === 'ticket') return { pick: true };
         n = str(b.user, 20).toLowerCase();
         if (!/^[a-z0-9_.]{3,20}$/.test(n) || n === 'api') fail(400, 'Username: 3-20 letters, numbers, _ or .');
-        if (kv.get('u:' + n)) fail(409, 'That username is taken.');
+        if (kv.get('u:' + n) || kv.get('del:' + n)) fail(409, 'That username is taken.');
         kv.put('u:' + n, fresh(n, { salt: id(), pw: '', mail: '' }));
         kv.put(t.key, n);
       }
+      if (!kv.get('u:' + n)) fail(403, 'This account has been removed.');
       kv.delete(k);
       return session(n);
     }
@@ -269,7 +270,8 @@ export class Store extends DurableObject {
       if (!u) fail(401, 'Log in first.');
       const n = str(b.user, 20).toLowerCase();
       if (!/^[a-z0-9_.]{3,20}$/.test(n) || n === 'api') fail(400, 'Username: 3-20 letters, numbers, _ or .');
-      if (kv.get('u:' + n)) fail(409, 'That username is taken.');
+      if (kv.get('u:' + n) || kv.get('del:' + n)) fail(409, 'That username is taken.');
+      if (old === 'nexero') fail(400, 'The admin username cannot be changed.');
       if (u.page.name === old) u.page.name = n;
       const move = (from, to) => { const v = kv.get(from); if (v !== undefined) { kv.put(to, v); kv.delete(from); } };
       kv.put('u:' + n, u); kv.delete('u:' + old);
@@ -321,6 +323,32 @@ export class Store extends DurableObject {
   }
 
   // Uploaded audio is split into pieces to stay under the per-value limit.
+  // Only the "nexero" account.
+  admin(req, b) {
+    const kv = this.ctx.storage.kv, t = req.headers.get('Authorization') || '';
+    if (limited('admin' + (req.headers.get('CF-Connecting-IP') || 'local'), 30)) fail(429, 'Too many tries. Wait a minute.');
+    if (!/^[0-9a-f]{32}$/.test(t) || kv.get('s:' + t) !== 'nexero') fail(403, 'Admins only.');
+    const n = String(b.user || ''), signOut = () => { for (const [k, who] of [...kv.list({ prefix: 's:' })]) if (who === n) kv.delete(k); };
+    if (b.action !== 'list') {
+      if (n === 'nexero') fail(400, 'You cannot do that to the admin account.');
+      const live = kv.get('u:' + n), gone = kv.get('del:' + n);
+      if (b.action === 'delete' && live) { kv.put('del:' + n, live); kv.delete('u:' + n); signOut(); return { ok: true }; }
+      if (b.action === 'recover' && gone) { kv.put('u:' + n, gone); kv.delete('del:' + n); return { ok: true }; }
+      if (b.action === 'password' && live?.pw) {
+        const temp = id().slice(0, 12), salt = id();
+        kv.put('u:' + n, { ...live, salt, pw: hash(temp, salt) }); signOut();
+        return { temp };
+      }
+      fail(400, 'That cannot be done for this account.');
+    }
+    const all = ['u:', 'del:'].flatMap(p => [...kv.list({ prefix: p })].map(([k, u]) => ({ k, u, user: k.slice(p.length), deleted: p === 'del:' })));
+    // Join numbers are given out once, oldest first, and never reused.
+    let count = kv.get('count') || 0;
+    for (const e of all.filter(e => !e.u.num).sort((x, y) => (x.u.joined || 0) - (y.u.joined || 0))) { e.u.num = ++count; kv.put(e.k, e.u); }
+    kv.put('count', count);
+    return { users: all.map(e => ({ user: e.user, num: e.u.num, joined: e.u.joined || 0, deleted: e.deleted, social: !e.u.pw })).sort((x, y) => x.num - y.num) };
+  }
+
   picture(req, [, name, pic], raw, reply) {
     const kv = this.ctx.storage.kv;
     if (req.method === 'POST') {
@@ -366,6 +394,7 @@ export class Store extends DurableObject {
       const url = new URL(req.url);
       if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
       const parts = url.pathname.slice(5).split('/');
+      if (parts[0] === 'admin') return reply(200, this.admin(req, JSON.parse(raw || '{}')));
       if (parts[0] === 'qimg') return this.picture(req, parts, raw, reply);
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
       if (req.method === 'POST' && ['ticket', 'claim', 'rename', 'password', 'email', 'forgot', 'reset'].includes(parts[0]))
