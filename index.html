@@ -80,6 +80,17 @@ nav.dash strong{display:block;font-size:1.5rem;padding:0 14px 16px}nav.dash .sid
 progress{width:100%;height:18px;accent-color:var(--accent)}
 .row{display:flex;gap:10px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:16px;background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text);text-decoration:none}.row.ok{background:color-mix(in srgb,var(--text) 18%,transparent)}
 .file{display:flex;gap:14px;align-items:center;padding:14px;margin:10px 0;border:1px dashed color-mix(in srgb,var(--text) 40%,transparent);border-radius:16px;cursor:pointer;position:relative}.file>.ic{width:2.2rem;height:2.2rem;flex:none}.file small{display:block;opacity:.65}.file input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:2px solid var(--accent)}
+.group{border-top:1px solid color-mix(in srgb,var(--text) 15%,transparent);margin-top:18px;padding-top:12px}
+.sw{display:flex;gap:10px;align-items:center}.sw input{width:auto;flex:none}.sw input[type=color]{width:52px;height:40px;padding:4px}
+input,textarea,select{background:var(--second,var(--bg))}.ic{background:var(--icon,currentColor)}
+main.wide section,main.wide .hero,main.wide .tile{background:color-mix(in srgb,var(--card) var(--op,80%),transparent);backdrop-filter:blur(var(--pblur,20px))}
+[data-brand] [data-n=discord]{background:#5865f2}[data-brand] [data-n=github]{background:#8b949e}[data-brand] [data-n=instagram]{background:#e1306c}[data-brand] [data-n=youtube]{background:#f00}[data-brand] [data-n=tiktok]{background:#fe2c55}
+[data-glown] .hero h1{text-shadow:0 0 14px currentColor}[data-glows] .tile .ic{filter:drop-shadow(0 0 6px var(--icon,var(--text)))}
+[data-userfx=shimmer] .hero h1{background:linear-gradient(100deg,var(--text) 40%,#777 50%,var(--text) 60%) 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 3s linear infinite}
+[data-userfx=rainbow] .hero h1{animation:hue 5s linear infinite;color:#ff5c8a}
+[data-userfx=typing] .hero h1{width:fit-content;max-width:100%;margin-inline:auto;overflow:hidden;white-space:nowrap;animation:type 2.4s steps(20) infinite alternate}
+@keyframes shine{to{background-position:-300% 0}}@keyframes hue{to{filter:hue-rotate(360deg)}}@keyframes type{from{clip-path:inset(0 100% 0 0)}60%,to{clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){.hero h1{animation:none!important}}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -145,7 +156,7 @@ function effects(type){
     x.clearRect(0,0,c.width,c.height);
     for(const d of dots){
       x.globalAlpha=type==='stars'?.3+.7*Math.abs(Math.sin(t/900*d.s+d.x)):.8;
-      x.fillStyle={snow:'#fff',rain:'#9cc7ff',stars:'#fff',fireflies:'#ffe96b',petals:'#ff9ec0'}[type];
+      x.fillStyle=fxColor||{snow:'#fff',rain:'#9cc7ff',stars:'#fff',fireflies:'#ffe96b',petals:'#ff9ec0'}[type];
       if(type==='rain'){x.fillRect(d.x,d.y,1.5,12+d.r*3);d.y+=9*d.s+6}
       else{x.beginPath();x.ellipse(d.x,d.y,d.r,type==='petals'?d.r*2:d.r,d.x/40,0,7);x.fill();
         if(type==='snow'||type==='petals'){d.y+=d.s;d.x+=Math.sin(t/1000+d.r*9)*.5}
@@ -156,8 +167,23 @@ function effects(type){
   };
   fxFrame=requestAnimationFrame(draw);
 }
+const COLORS={text:'Text colour',bg:'Background colour',icon:'Icon colour',fx:'Background effect colour',card:'Primary colour (boxes)',second:'Secondary colour (fields)'};
+const hex=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'';
+let fxColor='',titleTimer;
+function custom(x){
+  const r=document.documentElement.style,c=x.colors||{};
+  const set=(k,v)=>v?r.setProperty(k,v):r.removeProperty(k);
+  set('--text',hex(c.text));set('--icon',hex(c.icon));set('--second',hex(c.second));fxColor=hex(c.fx);
+  set('--bg',hex(c.bg));set('--card',hex(c.card));
+  if(x.swap){const s=getComputedStyle(document.documentElement),a=s.getPropertyValue('--bg'),b=s.getPropertyValue('--card');set('--bg',b);set('--card',a)}
+  set('--op',x.opacity?Math.min(100,Math.max(20,+x.opacity))+'%':'');set('--pblur',x.pblur!=null?Math.min(80,Math.max(0,+x.pblur))+'px':'');
+  const d=document.body.dataset;d.userfx=['shimmer','typing','rainbow'].includes(x.userfx)?x.userfx:'';
+  d.glown=x.glowName?1:'';d.glows=x.glowSocial?1:'';d.brand=x.mono===false?1:'';
+  document.body.style.cursor=/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(x.cursor||'')?`url(${x.cursor}) 0 0,auto`:'';
+}
+const UFX=[['none','None'],['shimmer','Shimmer'],['typing','Typing'],['rainbow','Rainbow']];
 function look(p){
-  theme(p.theme);effects(p.effect);
+  theme(p.theme);custom(p.extra||{});effects(p.effect);clearInterval(titleTimer);
   document.documentElement.style.setProperty('--accent',p.accent||'');
   if(!p.accent)document.documentElement.style.removeProperty('--accent');
   backdrop(p.background,p.extra?.dim,p.extra?.blur);
@@ -166,7 +192,7 @@ const AUDIUS='https://api.audius.co/v1/tracks/';
 // Loops the chosen songs in order, skipping any that fail.
 function player(songs){
   let i=0,bad=0;audio=new Audio();
-  const load=()=>{audio.src=AUDIUS+songs[i].id+'/stream?app_name=nexgust';$('#song').textContent=songs[i].title;audio.play().catch(()=>{})};
+  const load=()=>{audio.src=songs[i].url||AUDIUS+songs[i].id+'/stream?app_name=nexgust';$('#song').textContent=songs[i].title;audio.play().catch(()=>{})};
   const next=()=>{i=(i+1)%songs.length;load()};
   audio.onended=next;audio.onplaying=()=>bad=0;audio.onerror=()=>{if(++bad<songs.length)next();else $('#song').textContent='Music could not load.'};
   audio.onplay=()=>$('#play').textContent='Pause';audio.onpause=()=>$('#play').textContent='Play';
@@ -262,18 +288,18 @@ function info(x){
 const BRANDS=['github','discord','instagram','tiktok','youtube','x','whatsapp','telegram','apple','google','figma'];
 function ic(n,cls=''){
   const path=BRANDS.includes(n)?'pixelarticons/svg/'+n:'svg/'+n+'-linear';
-  return `<span class="ic ${cls}" aria-hidden="true" style="--i:url('https://cdn.jsdelivr.net/npm/@icons-d2/svg@0.1.0/${path}.svg')"></span>`;
+  return `<span class="ic ${cls}" data-n="${n}" aria-hidden="true" style="--i:url('https://cdn.jsdelivr.net/npm/@icons-d2/svg@0.1.0/${path}.svg')"></span>`;
 }
 // A tag gets a logo when the library has one, otherwise just its text.
 const chip=t=>{const k=t.toLowerCase()==='twitter'?'x':t.toLowerCase();return (BRANDS.includes(k)?ic(k)+' ':'')+esc(t)};
 
 async function visit(name){
-  const p=await api('page/'+name),x=p.extra||{},songs=p.songs||[];look(p);
+  const p=await api('page/'+name),x=p.extra||{},songs=[...(x.audio?[{title:'Profile audio',url:`/api/audio/${name}?v=${+x.audio}`}]:[]),...(p.songs||[])];look(p);
   document.title=`${p.name}'s profile | nex.gust by Nexero`;
   const views=`<p class="views">${ic('eye')}${p.views} ${p.views===1?'view':'views'}</p>`;
   app.className='wide';
-  app.innerHTML=`<div class="grid"><div class="pane" data-tab="profile">${head(p)}${views}${info(x)}`
-  +(songs.length?'<section><b id="song"></b><button id="play">Play</button><button id="next">Next song</button></section>':'')
+  app.innerHTML=`<div class="grid"><div class="pane" data-tab="profile">${head(p)}<p class="center">${[x.pronouns,x.occupation,x.location].filter(Boolean).map(esc).join(' · ')}</p>${views}${info(x)}`
+  +(songs.length?'<section><b id="song"></b><button id="play">Play</button><button id="next">Next song</button>'+(x.volume?'<label>Volume<input type="range" id="vol" min="0" max="100" value="70"></label>':'')+'</section>':'')
   +(p.spotify?`<iframe title="Spotify" allow="encrypted-media" src="${esc(p.spotify.replace('.com/','.com/embed/'))}"></iframe>`:'')
   +`<div class="tiles">${p.links.map(l=>`<a class="tile" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">${ic('link-circle')}${esc((l.label||l.url).slice(0,30))}</a>`).join('')}</div>`
   +`<button id="share">Share this profile</button></div>
@@ -292,8 +318,10 @@ async function visit(name){
   onhashchange=show;show();
   share($('#share'),p.name,name);
   app.querySelectorAll('#enter input').forEach(i=>i.oninput=()=>backdrop(p.background,$('#enter [name=dim]').value,$('#enter [name=blur]').value));
-  $('#go').onclick=()=>{$('#enter').remove();if(songs.length)player(songs)};
-  on('#note','submit',async e=>{await api('message/'+name,Object.fromEntries(new FormData(e.target)));e.target.reset();alert('Message sent.')});
+  $('#go').onclick=()=>{$('#enter').remove();if(songs.length){player(songs);const v=$('#vol');if(v){audio.volume=.7;v.oninput=()=>audio.volume=v.value/100}}};
+  if(x.animtitle){const t=document.title;let n=0;titleTimer=setInterval(()=>{n=(n+1)%(t.length+6);document.title=t.slice(0,Math.max(1,n))},250)}
+  if(x.msgs===false){$('#note').closest('section').remove()}
+  if($('#note'))on('#note','submit',async e=>{await api('message/'+name,Object.fromEntries(new FormData(e.target)));e.target.reset();alert('Message sent.')});
 }
 
 function auth(){
@@ -342,6 +370,20 @@ async function edit(){
   <label>Public email (visitors can see this)<input type="email" name="email" value="${esc(x.email||'')}"></label>
   <details><summary>Social links</summary>${SOCIALS.map(k=>`<label>${k}<input type="url" name="s_${k}" placeholder="https://" value="${esc(x.socials?.[k]||'')}"></label>`).join('')}</details>
   ${sliders(x)}
+  <label>Audio (MP3, M4A, OGG or WAV, up to 3.5 MB)<input type="file" accept="audio/*" id="au"></label>
+  <label>Custom cursor (shrunk to 32 × 32)<input type="file" accept="image/*" id="cur"></label>
+  <label>Username effect<select name="userfx">${opts(UFX,x.userfx||'none')}</select></label>
+  <label class="sw"><input type="checkbox" name="glowName"${x.glowName?' checked':''}>Glow on username</label>
+  <label class="sw"><input type="checkbox" name="glowSocial"${x.glowSocial?' checked':''}>Glow on socials</label>
+  <label>Profile opacity<input type="range" name="opacity" min="20" max="100" value="${+(x.opacity||80)}"></label>
+  <label>Profile blur<input type="range" name="pblur" min="0" max="80" value="${+(x.pblur??20)}"></label>
+  <label>Location<input name="location" maxlength="40" placeholder="My location" value="${esc(x.location||'')}"></label>
+  <label>Pronouns<input name="pronouns" maxlength="30" placeholder="he/him, she/her, they/them" value="${esc(x.pronouns||'')}"></label>
+  <label>Occupation<input name="occupation" maxlength="40" placeholder="Your occupation" value="${esc(x.occupation||'')}"></label>
+  ${Object.entries(COLORS).map(([k,n])=>`<label class="sw"><input type="color" data-color="${k}" name="c_${k}" value="${hex(x.colors?.[k])||(k==='bg'||k==='card'||k==='second'?'#111111':'#ffffff')}">${n}</label>`).join('')}
+  <button type="button" id="resetc">Reset colours</button>
+  ${[['mono','Monochrome icons',x.mono!==false],['animtitle','Animated title',x.animtitle],['swap','Swap box colours',x.swap],['volume','Volume control',x.volume]].map(([k,n,v])=>`<label class="sw"><input type="checkbox" name="${k}"${v?' checked':''}>${n}</label>`).join('')}
+  <label class="sw"><input type="checkbox" name="msgs"${x.msgs!==false?' checked':''}>Let people send me messages</label>
   <label>Effect<select name="effect">${opts([['none','None'],['snow','Snow'],['rain','Rain'],['stars','Twinkling stars'],['fireflies','Fireflies'],['petals','Petals']],p.effect||'none')}</select></label>
   <label>Accent colour<input type="color" name="accent" value="${p.accent||'#ffffff'}"></label>
   ${picker('background','background')}
@@ -362,7 +404,8 @@ async function edit(){
   const f=$('#f');
   app.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const t=f.elements[b.dataset.fill];t.value=[t.value.trim(),b.dataset.fill==='quiz'?FRIEND:TRUST].filter(Boolean).join('\n')});
   const readExtra=()=>{const v=k=>f.elements[k].value.trim();
-    x.about=v('about');x.email=v('email');x.dim=+v('dim');x.blur=+v('blur');
+    x.about=v('about');for(const k of ['userfx','location','pronouns','occupation'])x[k]=v(k);x.opacity=+v('opacity');x.pblur=+v('pblur');
+    for(const k of ['glowName','glowSocial','mono','animtitle','swap','volume','msgs'])x[k]=f.elements[k].checked;x.email=v('email');x.dim=+v('dim');x.blur=+v('blur');
     x.socials=Object.fromEntries(SOCIALS.map(k=>[k,v('s_'+k)]).filter(e=>web(e[1])));
   };
   x.tags=tagList(x);
@@ -386,8 +429,8 @@ async function edit(){
     }catch{out.textContent='Song search did not respond. Try again.'}
   };
   $('#find').onclick=find;$('#q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}};
-  f.addEventListener('change',async e=>{try{if(e.target.type==='file'&&e.target.files[0])e.target.parentElement.querySelector('small').textContent=e.target.files[0].name+' chosen. Press Save page.';
-    if(e.target.type==='file'&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],SIZES[e.target.id]);preview()}catch(x){alert(x.message)}});
+  f.addEventListener('change',async e=>{try{if(SIZES[e.target.id]&&e.target.files[0])e.target.parentElement.querySelector('small').textContent=e.target.files[0].name+' chosen. Press Save page.';
+    if(SIZES[e.target.id]&&e.target.files[0])p[e.target.id]=await shrink(e.target.files[0],SIZES[e.target.id]);preview()}catch(x){alert(x.message)}});
   on('#f','submit',async()=>{
     const rows=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
     await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:rows('quiz').map(([q,...a])=>({q,a})),vault:rows('vault').map(([q,...a])=>({q,a})),secret:f.elements.secret.value,opens:f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
@@ -396,18 +439,31 @@ async function edit(){
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
   $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
   on('#sec','submit',async e=>{const r=await api('email',Object.fromEntries(new FormData(e.target)));e.target.reset();alert(r.saved?'Recovery email saved.':'Recovery email removed.')});
-  const PAGES=['home','profile','look','music','games','inbox','account'];
-  const MAP={name:'profile',about:'profile',tag:'profile',email:'profile',avatar:'profile',theme:'look',dim:'look',effect:'look',accent:'look',background:'look',banner:'look',motion:'look',spotify:'music',q:'music',quiz:'games',vault:'games'};
+  $('#resetc').onclick=()=>{x.colors={};p.accent='';preview()};
+  f.querySelectorAll('[data-color]').forEach(i=>i.oninput=()=>{(x.colors||={})[i.dataset.color]=i.value;look(p)});
+  $('#au').onchange=e=>{const file=e.target.files[0];if(!file)return;if(file.size>35e5)return alert('Audio must be 3.5 MB or smaller.');
+    const r=new FileReader();r.onload=async()=>{try{await api('audio/'+d.user,{data:r.result});x.audio=Date.now();alert('Audio uploaded. Press Save page.')}catch(err){alert(err.message)}};r.readAsDataURL(file)};
+  $('#cur').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(i,0,0,32,32);x.cursor=c.toDataURL('image/png');look(p)};i.src=URL.createObjectURL(file)};
+  // Arrange the Customize page into its four groups.
+  const save=f.querySelector('button:not([type])');
+  [['Assets uploader',['#background','#au','#avatar','#cur','#banner']],
+   ['General customization',['[name=about]','[name=effect]','[name=userfx]','[name=glowName]','[name=glowSocial]','[name=opacity]','[name=pblur]','[name=location]','[name=pronouns]','[name=occupation]','[name=theme]','[name=motion]','[name=angle]','[name=power]','[name=dim]','[name=blur]']],
+   ['Color customization',['[name=accent]',...Object.keys(COLORS).map(k=>`[name=c_${k}]`),'#resetc']],
+   ['Other customization',['[name=mono]','[name=animtitle]','[name=swap]','[name=volume]']]].forEach(([title,list])=>{
+    const g=document.createElement('div');g.className='group';g.dataset.p='look';g.innerHTML=`<h2>${title}</h2>`;
+    list.forEach(s=>{const e=f.querySelector(s);g.append(e.closest('label')||e)});f.insertBefore(g,save)});
+  const PAGES=['home','profile','games','look','music','inbox','account'];
+  const MAP={name:'profile',about:'profile',tag:'profile',email:'profile',avatar:'profile',theme:'look',dim:'look',effect:'look',accent:'look',background:'look',banner:'look',motion:'look',spotify:'music',q:'music',quiz:'games',msgs:'games',vault:'games'};
   f.noValidate=true;let page='profile';
   for(const el of f.children){
     const c=el.matches('input,textarea,select,button')?el:el.querySelector('input,textarea,select'),key=c?(c.dataset.fill?'quiz':c.name||c.id):'';
-    page=MAP[key]||page;if(!el.matches('button:not([type])'))el.dataset.p=page;
+    if(el.dataset.p){continue}page=MAP[key]||page;if(!el.matches('button:not([type])'))el.dataset.p=page;
   }
   const secs=app.querySelectorAll(':scope>section');
   [null,'inbox','inbox','inbox','account'].forEach((p,i)=>{if(p&&secs[i])secs[i].dataset.p=p});
   $('#out').dataset.p='account';
-  const NAV={home:['Overview','home-2'],profile:['Profile','user'],look:['Customize','palette'],music:['Music','music-note'],games:['Games','gamepad'],inbox:['Inbox','letter'],account:['Account','settings']};
-  const done=[['Upload an avatar',p.avatar,'profile'],['Add a description',x.about,'profile'],['Add socials',Object.keys(x.socials||{}).length,'profile'],['Add tags',tagList(x).length,'profile'],['Reach 10 profile views',d.views>=10,'home']];
+  const NAV={home:['Overview','home-2'],profile:['Profile','user'],look:['Customize','palette'],music:['Music','music-note'],games:['Quizzes & messages','gamepad'],inbox:['Inbox','letter'],account:['Account','settings']};
+  const done=[['Upload an avatar',p.avatar,'look'],['Add a description',x.about,'look'],['Add socials',Object.keys(x.socials||{}).length,'profile'],['Add tags',tagList(x).length,'profile'],['Reach 10 profile views',d.views>=10,'home']];
   const pct=Math.round(100*done.filter(t=>t[1]).length/done.length);
   const card=(title,icon,value,note)=>`<div class="stat"><div>${title}${ic(icon)}</div><b>${esc(value)}</b><small>${note}</small></div>`;
   app.querySelector(':scope>h1').textContent='Dashboard';app.querySelector(':scope>p').remove();
