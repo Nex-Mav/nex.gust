@@ -700,8 +700,9 @@ edit=async function(){
   app.querySelectorAll('.stat').forEach((c,i)=>{c.tabIndex=0;c.onclick=async()=>{
     if(go[i]==='page')return location.href='/'+d.user;
     if(go[i]!=='rename')return location.hash=go[i];
-    if($('#rename'))return;
-    $('.stats').insertAdjacentHTML('afterend',`<section id="rename"><h2>Change username and link</h2><form><input name="user" value="${esc(d.user)}" maxlength="20" required><p>Your old link will stop working.</p><button>Change username</button><p class="err" role="alert"></p></form></section>`);
+    if($('#rename'))return $('#rename').remove();
+    $('.stats').insertAdjacentHTML('afterend',`<section id="rename"><button type="button" class="x" aria-label="Close">✕</button><h2>Change username and link</h2><form><input name="user" value="${esc(d.user)}" maxlength="20" required><p>Your old link will stop working.</p><button>Change username</button><p class="err" role="alert"></p></form></section>`);
+    $('#rename .x').onclick=()=>$('#rename').remove();
     on('#rename form','submit',async e=>{await api('rename',Object.fromEntries(new FormData(e.target)));edit()});
   }});
   const peek=$('#peek'),toggle=peek.onclick;peek.innerHTML=chev(LEFT);
@@ -762,6 +763,38 @@ spacePage=function(d){
   $('#back').onclick=()=>{history.replaceState(null,'','/#inbox');edit()};
   app.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.id,null,'DELETE');spacePage(await api('me'))});
 };
+</script>
+<script>
+// Dashboard layout: page header, titled cards, user chip and a live preview column.
+const HEAD={home:['overview','your account at a glance.'],profile:['profile','name, picture, bio and the little details.'],games:['quizzes & messages','what your friends can play and send.'],look:['personalization','make your page look like you.'],inbox:['inbox','messages and quiz results.'],account:['account','password, email and credits.']};
+const prevEdit=edit;
+edit=async function(){
+  await prevEdit();
+  const f=$('#f');if(!f)return;
+  const d=await api('me'),show=onhashchange;
+  const card=(title,note,list)=>{const c=document.createElement('div');c.className='card';c.dataset.p='profile';c.innerHTML=`<h2>${title}</h2><p class="sub2">${note}</p>`;
+    list.forEach(s=>{const e=f.querySelector(s);if(e)c.append(e.closest('.asset')||e.closest('label')||e)});f.insertBefore(c,f.firstChild);return c};
+  card('details','small notes on your page.',['[name=occupation]','[name=location]','[name=pronouns]','#tag','#chips','[name=email]']);
+  card('identity','how you show up at the top of your page.',['#avatar','[name=name]','[name=bio]','[name=about]']);
+  $('.group[data-sub=description]')?.remove();$('.dash a[href="#look-description"]')?.remove();
+  app.querySelectorAll('#home a.row[href="#look"]').forEach(a=>{if(/avatar|description/.test(a.textContent))a.href='#profile'});
+  // Opening your page always uses a new tab.
+  app.querySelectorAll(`a[href="/${d.user}"]`).forEach(a=>{a.target='_blank';a.rel='noopener'});
+  const stat=app.querySelectorAll('.stat')[1];stat.onclick=()=>open('/'+d.user,'_blank','noopener');
+  app.querySelector(':scope>h1').hidden=true;
+  app.insertAdjacentHTML('afterbegin','<header id="head"><div><h2></h2><p></p></div><span id="saved">✓ saved</span></header>');
+  $('.dash').insertAdjacentHTML('beforeend',`<div class="chip">${d.page.avatar?`<img alt="" src="${esc(d.page.avatar)}">`:ic('user')}<span><b>${esc(d.page.name)}</b><small>@${esc(d.user)}</small></span><button type="button" id="leave" aria-label="Log out" title="Log out">${ic('logout')}</button></div>`);
+  $('#leave').onclick=()=>$('#out').click();
+  app.insertAdjacentHTML('beforeend',`<div id="live"><iframe title="Live preview of your page" src="/${d.user}?preview"></iframe></div>`);
+  const touched=()=>setTimeout(()=>{if($('#saved'))$('#saved').textContent=$('#unsaved')?'● unsaved':'✓ saved'});
+  f.addEventListener('input',touched);f.addEventListener('change',touched);f.addEventListener('click',touched);
+  onhashchange=()=>{show();const t=location.hash.slice(1).split('-')[0],[a,b]=HEAD[t]||HEAD.home;$('#head h2').textContent=a;$('#head p').textContent=b;
+    $('#f').closest('section').classList.add('bare')};
+  onhashchange();
+};
+// Inside a preview frame, skip the "Click to enter" screen.
+const prevVisit=visit;
+visit=async function(name){await prevVisit(name);if(location.search==='?preview'){$('#enter')?.remove();document.getElementById('mode')?.remove()}};
 route();
 </script>
 <style>
@@ -775,5 +808,24 @@ route();
 .logo,nav.dash strong::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%20role%3D%22img%22%20aria-label%3D%22nex.gust%20logo%22%3E%0A%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22116%22%20fill%3D%22%23000%22/%3E%0A%3Cg%20transform%3D%22translate%28-14%2049%29%22%3E%3Cpath%20d%3D%22M150%2072H330A72%2072%200%200%201%20402%20144V256A72%2072%200%200%201%20330%20328H212L132%20384L146%20327A72%2072%200%200%201%2078%20256V144A72%2072%200%200%201%20150%2072Z%22%20fill%3D%22%23fff%22/%3E%0A%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2244%22%20fill%3D%22%23000%22/%3E%0A%3Cpath%20d%3D%22M158%20292C162%20244%20196%20222%20240%20222S318%20244%20322%20292Z%22%20fill%3D%22%23000%22/%3E%0A%3Ccircle%20cx%3D%22392%22%20cy%3D%22100%22%20r%3D%2262%22%20fill%3D%22%23fff%22%20stroke%3D%22%23000%22%20stroke-width%3D%2216%22/%3E%0A%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%2215%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M372%2084C373%2057%20414%2058%20413%2083C413%20101%20392%2099%20392%20116%22/%3E%3Cpath%20d%3D%22M392%20137h.1%22/%3E%3C/g%3E%0A%3C/g%3E%3C/svg%3E%0A") center/contain no-repeat}
 .logo{width:96px;height:96px;margin:8px auto 12px}
 nav.dash strong::before{content:"";display:inline-block;width:30px;height:30px;margin-right:10px;vertical-align:-5px}
+</style>
+<style>
+section button:hover,section a.link:hover,.row:hover{scale:1.01!important}
+#rename{position:relative}#rename .x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;padding:0;margin:0;background:#8883;color:var(--text)}
+#head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #8883;padding:4px 52px 10px 0;margin-bottom:16px}#head h2,#head p{margin:0}#head p,.sub2{opacity:.55;font-size:.9rem}
+#saved{border:1px solid #8884;border-radius:99px;padding:6px 16px;font-size:.85rem;opacity:.7;white-space:nowrap}
+section.bare{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0}
+.card,.group{background:var(--card);border:1px solid #8883;border-radius:26px;padding:24px;margin:0 0 18px}.card h2,.group h2{font-size:1.05rem;text-transform:lowercase;margin:0 0 2px}
+.card .file{border-radius:99px;padding:8px 16px;border-style:solid;width:fit-content;max-width:100%}.card .asset>b{display:none}
+.card .asset .file{width:112px;height:112px;border-radius:50%;padding:0}.card .asset .file span:not(.ic){display:none}
+.card .asset::after{content:'Upload picture · cropped to 400 × 400 px';display:block;font-size:.8rem;opacity:.55;margin:6px 0 10px}.card .asset>button{width:auto;padding:4px 12px}
+nav.dash a{text-align:left}
+.chip{display:none;gap:10px;align-items:center;border:1px solid #8883;border-radius:18px;padding:10px;margin-top:8px}.chip img,.chip>.ic{width:40px;height:40px;border-radius:50%;object-fit:cover}.chip>span:not(.ic){flex:1;min-width:0;line-height:1.2;overflow:hidden}.chip small{display:block;opacity:.55}
+nav.dash .chip button{width:36px;height:36px;padding:0;margin:0;background:none;color:var(--text)}
+#live{display:none}
+@media(min-width:1025px){.chip{display:flex}}
+@media(min-width:1300px){main:has(#live){padding-right:440px}#preview,#peek,#side{display:none!important}
+#live{display:block;position:fixed;top:12px;right:12px;bottom:12px;width:400px;border:1px solid #8884;border-radius:28px;overflow:hidden}#live iframe{width:100%;height:100%;border:0;border-radius:0}
+#mode{right:424px}#unsaved{left:calc(50% - 80px)}}
 </style>
 </body></html>
