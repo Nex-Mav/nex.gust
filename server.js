@@ -162,7 +162,7 @@ function api(kv, method, parts, b, token, ip) {
   }
   if (method === 'POST' && route === 'capsule') {
     if (limited('cap' + ip, 5)) fail(429, 'Slow down a little.');
-    if (!sealed(u)) fail(400, 'This capsule is closed.');
+    if (!sealed(u) && !u.page.extra?.spaceOpen) fail(400, 'This capsule is closed.');
     const text = str(b.text, 500);
     if (!text) fail(400, 'Write a message first.');
     u.capsule ||= [];
@@ -237,6 +237,19 @@ export class Store extends DurableObject {
       }
       kv.delete(k);
       return session(n);
+    }
+    if (route === 'password') {
+      const t = req.headers.get('Authorization') || '', n = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t), u = n && kv.get('u:' + n);
+      if (!u) fail(401, 'Log in first.');
+      if (!u.pw) fail(400, 'You sign in with GitHub, so there is no password to change.');
+      if (hash(String(b.current || ''), u.salt) !== u.pw) fail(403, 'Your current password is wrong.');
+      const p = String(b.pass || ''), salt = id();
+      if (p.length < 8) fail(400, 'The new password needs 8+ characters.');
+      if (p !== b.again) fail(400, 'The two new passwords do not match.');
+      kv.put('u:' + n, { ...u, salt, pw: hash(p, salt) });
+      // Sign out every other device.
+      for (const [key, who] of [...kv.list({ prefix: 's:' })]) if (who === n && key !== 's:' + t) kv.delete(key);
+      return { ok: true };
     }
     if (route === 'email') {
       const t = req.headers.get('Authorization') || '', n = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t), u = n && kv.get('u:' + n);
@@ -315,7 +328,7 @@ export class Store extends DurableObject {
       const parts = url.pathname.slice(5).split('/');
       if (parts[0] === 'qimg') return this.picture(req, parts, raw, reply);
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
-      if (req.method === 'POST' && ['ticket', 'claim', 'email', 'forgot', 'reset'].includes(parts[0]))
+      if (req.method === 'POST' && ['ticket', 'claim', 'password', 'email', 'forgot', 'reset'].includes(parts[0]))
         return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
       return reply(200, api(this.ctx.storage.kv, req.method, parts, JSON.parse(raw || '{}') || {},
         req.headers.get('Authorization') || '', req.headers.get('CF-Connecting-IP') || 'local'));
