@@ -87,7 +87,7 @@ const sealed = u => u.opens > Date.now();
 const publicPage = (name, u) => ({ user: name, ...u.page, views: u.views, questions: shuffled(u.quiz), board: scores(u.board),
   vault: shuffled(u.vault || []), tries: scores(u.tries), opens: u.opens || 0, stickers: (u.capsule || []).map(m => m.sticker) });
 // The owner never receives capsule messages before the opening time.
-const mine = (name, u) => ({ user: name, page: u.page, quiz: u.quiz, inbox: u.inbox, board: u.board, vault: u.vault || [],
+const mine = (name, u) => ({ user: name, views: u.views, page: u.page, quiz: u.quiz, inbox: u.inbox, board: u.board, vault: u.vault || [],
   secret: u.secret || '', tries: u.tries || [], opens: u.opens || 0,
   capsule: sealed(u) ? [] : u.capsule || [], sealedCount: sealed(u) ? (u.capsule || []).length : 0 });
 
