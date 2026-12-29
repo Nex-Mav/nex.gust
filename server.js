@@ -14,7 +14,7 @@ const extra = v => v && typeof v === 'object' && !Array.isArray(v) && JSON.strin
 const digest = v => crypto.createHash('sha256').update(v).digest('hex');
 // Only a hash of the recovery email is kept.
 const mailHash = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(v, 200)) ? digest(str(v, 200).toLowerCase()) : '';
-const fresh = (n, login) => ({ ...login, views: 0, quiz: [], board: [], inbox: [],
+const fresh = (n, login) => ({ ...login, joined: Date.now(), views: 0, quiz: [], board: [], inbox: [],
   page: { name: n, bio: '', links: [], theme: 'midnight', avatar: '', banner: '', motion: 'wave', angle: 0, power: 8 } });
 const cookie = (req, k) => (req.headers.get('Cookie') || '').match(new RegExp('(?:^|; )' + k + '=([0-9a-f]+)'))?.[1] || '';
 const setCookie = (k, v, age) => `${k}=${v}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${age}`;
@@ -84,7 +84,7 @@ const cleanQuiz = v => (Array.isArray(v) ? v : []).slice(0, 50)
   .filter(q => q.q && q.a.length > 1);
 const scores = list => (list || []).slice(0, 20).map(e => ({ who: e.who, score: e.score, total: e.total }));
 const sealed = u => u.opens > Date.now();
-const publicPage = (name, u) => ({ user: name, ...u.page, views: u.views, questions: shuffled(u.quiz), board: scores(u.board),
+const publicPage = (name, u) => ({ user: name, ...u.page, views: u.views, joined: u.joined || 0, questions: shuffled(u.quiz), board: scores(u.board),
   vault: shuffled(u.vault || []), tries: scores(u.tries), opens: u.opens || 0, stickers: (u.capsule || []).map(m => m.sticker) });
 // The owner never receives capsule messages before the opening time.
 const mine = (name, u) => ({ user: name, views: u.views, page: u.page, quiz: u.quiz, inbox: u.inbox, board: u.board, vault: u.vault || [],
@@ -150,7 +150,10 @@ function api(kv, method, parts, b, token, ip) {
   if (!u) fail(404, 'No page with that name.');
   if (method === 'GET' && route === 'name') return { name: u.page.name };
   if (method === 'GET' && route === 'peek' && me === name) return publicPage(name, u);
-  if (method === 'GET' && route === 'page') { u.views++; store(name, u); return publicPage(name, u); }
+  if (method === 'GET' && route === 'page') { let salt = kv.get('salt'); if (!salt) kv.put('salt', salt = id());
+    // One view per visitor: only a salted hash of the address is kept.
+    const seen = `seen:${name}:${digest(salt + ip)}`;
+    if (!kv.get(seen)) { kv.put(seen, 1); u.views++; store(name, u); } return publicPage(name, u); }
   if (method === 'POST' && route === 'message') {
     if (limited('msg' + ip, 5)) fail(429, 'Slow down a little.');
     if (u.page.extra?.msgs === false) fail(403, 'Messages are turned off.');
@@ -167,7 +170,7 @@ function api(kv, method, parts, b, token, ip) {
     if (!text) fail(400, 'Write a message first.');
     u.capsule ||= [];
     if (u.capsule.length >= 200) fail(400, 'This capsule is full.');
-    u.capsule.push({ id: id(), from: str(b.from, 30), text, song: /^https:\/\//.test(b.song) ? str(b.song, 300) : '', sticker: [...str(b.sticker, 8)].slice(0, 2).join('') || '⭐' });
+    u.capsule.push({ at: Date.now(), id: id(), from: str(b.from, 30), text, song: /^https:\/\//.test(b.song) ? str(b.song, 300) : '', sticker: [...str(b.sticker, 8)].slice(0, 2).join('') || '⭐' });
     store(name, u);
     return { ok: true };
   }
@@ -237,6 +240,20 @@ export class Store extends DurableObject {
       }
       kv.delete(k);
       return session(n);
+    }
+    if (route === 'rename') {
+      const t = req.headers.get('Authorization') || '', old = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t), u = old && kv.get('u:' + old);
+      if (!u) fail(401, 'Log in first.');
+      const n = str(b.user, 20).toLowerCase();
+      if (!/^[a-z0-9_.]{3,20}$/.test(n) || n === 'api') fail(400, 'Username: 3-20 letters, numbers, _ or .');
+      if (kv.get('u:' + n)) fail(409, 'That username is taken.');
+      if (u.page.name === old) u.page.name = n;
+      const move = (from, to) => { const v = kv.get(from); if (v !== undefined) { kv.put(to, v); kv.delete(from); } };
+      kv.put('u:' + n, u); kv.delete('u:' + old);
+      for (const p of ['a:', 'b:', 'g:']) move(p + old, p + n);
+      for (const p of ['au:', 'qi:', 'seen:']) for (const [k] of [...kv.list({ prefix: p + old + ':' })]) move(k, p + n + k.slice((p + old).length));
+      for (const p of ['s:', 'o:']) for (const [k, who] of [...kv.list({ prefix: p })]) if (who === old) kv.put(k, n);
+      return { user: n };
     }
     if (route === 'password') {
       const t = req.headers.get('Authorization') || '', n = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t), u = n && kv.get('u:' + n);
@@ -328,7 +345,7 @@ export class Store extends DurableObject {
       const parts = url.pathname.slice(5).split('/');
       if (parts[0] === 'qimg') return this.picture(req, parts, raw, reply);
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
-      if (req.method === 'POST' && ['ticket', 'claim', 'password', 'email', 'forgot', 'reset'].includes(parts[0]))
+      if (req.method === 'POST' && ['ticket', 'claim', 'rename', 'password', 'email', 'forgot', 'reset'].includes(parts[0]))
         return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
       return reply(200, api(this.ctx.storage.kv, req.method, parts, JSON.parse(raw || '{}') || {},
         req.headers.get('Authorization') || '', req.headers.get('CF-Connecting-IP') || 'local'));
