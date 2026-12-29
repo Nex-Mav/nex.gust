@@ -904,6 +904,42 @@ visit=async function(name){
   api('stat/'+name,{ref}).catch(()=>{});
   app.querySelectorAll('.pane[data-tab=profile] a[target=_blank]').forEach(a=>a.addEventListener('click',()=>api('stat/'+name,{link:a.getAttribute('href')}).catch(()=>{})));
 };
+</script>
+<style>
+input[type=checkbox]{border-radius:6px;border:1px solid #8a8a8e;background:#000;width:52px!important;height:30px}
+input[type=checkbox]::after{border-radius:4px;width:24px;height:24px;top:2px;left:2px;background:#fff;box-shadow:none}
+input[type=checkbox]:checked{background:#fff}input[type=checkbox]:checked::after{background:#000;translate:22px 0}
+[data-theme=paper] input[type=checkbox]{background:#fff}[data-theme=paper] input[type=checkbox]::after{background:#000}
+[data-theme=paper] input[type=checkbox]:checked{background:#000}[data-theme=paper] input[type=checkbox]:checked::after{background:#fff}
+body:has(#back) #mode{right:62px}
+.rank b.no{width:36px;font-size:1.2rem}.rank span{flex:1;min-width:0;overflow-wrap:anywhere}
+</style>
+<script>
+async function topPage(){
+  onhashchange=()=>route();app.className='';scrollTo(0,0);document.title='Top profiles | nex.gust by Nexero';
+  look({theme:'midnight'});
+  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1 class="center">Top 10 profiles</h1><p class="center">Ranked by views</p><div id="ranks">Loading…</div>`;
+  $('#back').onclick=()=>{history.replaceState(null,'','/');route()};
+  try{const {top}=await api('top');
+    $('#ranks').innerHTML=top.map((e,i)=>`<a class="row rank" href="/${esc(e.user)}" target="_blank" rel="noopener"><b class="no">${i+1}</b><span><b>${esc(e.name)}</b><br><small>@${esc(e.user)}</small></span><span style="flex:none">${ic('eye')} ${+e.views}</span></a>`).join('')||'<section>No views yet.</section>';
+  }catch(e){$('#ranks').textContent=e.message}
+}
+const openTop=e=>{e.preventDefault();history.replaceState(null,'','/#top');topPage()};
+const rankedEdit=edit;
+edit=async function(){
+  await rankedEdit();
+  const nav=$('.dash');if(!nav)return;
+  nav.querySelector('a[href="#account"]').insertAdjacentHTML('beforebegin',`<a href="/#top" id="toplink">${ic('cup-star')}Leaderboard</a>`);
+  $('#toplink').onclick=openTop;
+};
+const rankedAuth=auth;
+auth=function(){
+  rankedAuth();
+  $('#open').closest('section').insertAdjacentHTML('afterend','<a class="link" href="/#top" id="toplink">See the top 10 profiles</a>');
+  $('#toplink').onclick=openTop;
+};
+const rankedRoute=route;
+route=function(){if(location.pathname==='/'&&location.hash==='#top')topPage();else rankedRoute()};
 route();
 </script>
 </body></html>
