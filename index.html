@@ -1102,7 +1102,7 @@ async function helpPage(){
   if(!token){body.innerHTML='<section>Log in to open a ticket.</section>';return}
   let reason='';
   const show=d=>{
-    body.innerHTML=`<section><h2>Open a ticket</h2><form id="new"><input name="subject" maxlength="80" placeholder="Subject" required><div id="reason"></div><textarea name="text" rows="4" maxlength="1000" placeholder="What happened? Never include your password." required></textarea><label>Add a picture (optional)<input type="file" accept="image/*" class="pic"></label><button>Send ticket</button><p class="err" role="alert"></p></form></section><h2>${d.staff?'All tickets':'Your tickets'}</h2>${d.tickets.map(t=>`<section data-id="${esc(t.id)}"><h2>${esc(t.subject)}</h2><p><small>${t.open?'Open':'Closed'} · ${esc(t.reason)} · @${esc(t.user)}${t.assignee?' · helper @'+esc(t.assignee):''}</small></p>${t.messages.map(m=>`<p style="white-space:pre-wrap"><b>@${esc(m.from)}</b> <small>${new Date(m.at).toLocaleString()}</small><br>${esc(m.text)}</p>${m.img?`<a href="/api/help/${esc(m.img)}" target="_blank" rel="noopener"><img class="shot" alt="Attached picture" src="/api/help/${esc(m.img)}"></a>`:''}`).join('')}${t.open?`${d.owner?'<div class="who-helps"></div>':''}<textarea maxlength="1000" rows="2" placeholder="Reply" aria-label="Reply"></textarea><input type="file" accept="image/*" class="pic" aria-label="Attach a picture"><button data-a="reply">Send reply</button><button data-a="close">Close ticket</button>`:''}</section>`).join('')||'<section>No tickets yet.</section>'}`;
+    body.innerHTML=`<section><h2>Open a ticket</h2><form id="new"><input name="subject" maxlength="80" placeholder="Subject" required><div id="reason"></div><textarea name="text" rows="4" maxlength="1000" placeholder="What happened? Never include your password." required></textarea><label>Add a picture (optional)<input type="file" accept="image/*" class="pic"></label><button>Send ticket</button><p class="err" role="alert"></p></form></section><h2>${d.staff?'All tickets':'Your tickets'}</h2>${d.tickets.map(t=>`<section data-id="${esc(t.id)}"><h2>${esc(t.subject)}</h2><p><small>${t.open?'Open':'Closed'}${t.verified?' · ✓ security questions passed':''} · ${esc(t.reason)} · @${esc(t.user)}${t.assignee?' · helper @'+esc(t.assignee):''}</small></p>${t.messages.map(m=>`<p style="white-space:pre-wrap"><b>@${esc(m.from)}</b> <small>${new Date(m.at).toLocaleString()}</small><br>${esc(m.text)}</p>${m.img?`<a href="/api/help/${esc(m.img)}" target="_blank" rel="noopener"><img class="shot" alt="Attached picture" src="/api/help/${esc(m.img)}"></a>`:''}`).join('')}${t.open?`${d.owner?'<div class="who-helps"></div>':''}<textarea maxlength="1000" rows="2" placeholder="Reply" aria-label="Reply"></textarea><input type="file" accept="image/*" class="pic" aria-label="Attach a picture"><button data-a="reply">Send reply</button><button data-a="close">Close ticket</button>`:''}</section>`).join('')||'<section>No tickets yet.</section>'}`;
     reason='';dropdown($('#reason'),REASONS,'','Choose a reason',v=>reason=v);
     on('#new','submit',async e=>{show(await api('help',{action:'create',reason,img:await attached(e.target),...Object.fromEntries(new FormData(e.target))}))});
     body.querySelectorAll('section[data-id]').forEach(s=>{
@@ -1175,6 +1175,38 @@ adminPage=async function(){
   send('#badge','badge',()=>{$('#badge').reset();alert('Badges updated.')});
   if($('#co'))send('#co','coowner',()=>adminPage());
 };
+</script>
+<style>
+#secq{position:fixed;right:12px;bottom:12px;z-index:50;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border-radius:22px;padding:18px;box-shadow:0 10px 40px #000a}
+#secq.full{inset:0;width:auto;max-height:none;border-radius:0;background:var(--bg);display:grid;place-content:center}#secq.full form{width:min(420px,calc(100vw - 36px))}
+</style>
+<script>
+const questionFields=q=>q.map((t,i)=>`<label>${esc(t)}<input name="a${i}" maxlength="60" autocomplete="off" required></label>`).join('');
+const answersOf=form=>[0,1].map(i=>form.elements['a'+i].value);
+const secEdit=edit;
+edit=async function(){
+  await secEdit();
+  if(!$('.dash'))return;
+  const s=await api('sq',{action:'status'});
+  if(s.need&&!document.getElementById('secq')){
+    const box=document.createElement('div');box.id='secq';box.className=s.must?'full':'';
+    box.innerHTML=`<form><h2>${s.must?'One step before you start':'Secure your account'}</h2><p>Answer both questions. You will need them if you forget your password. Pick answers your friends cannot guess.</p>${questionFields(s.questions)}<button>Save answers</button><p class="err" role="alert"></p></form>`;
+    document.body.append(box);
+    box.firstChild.onsubmit=async e=>{e.preventDefault();try{await api('sq',{action:'save',answers:answersOf(e.target)});box.remove();edit()}catch(x){box.querySelector('.err').textContent=x.message}};
+  }
+  if(s.set&&!$('#forgotq')){
+    $('#out').insertAdjacentHTML('beforebegin',`<section id="forgotq" data-p="account"><h2>Forgot password</h2><p>Answer both questions to ask for a password reset.</p><form>${questionFields(s.questions)}<button>Check answers</button><p class="err" role="alert"></p></form></section>`);
+    const card=$('#forgotq');card.hidden=location.hash!=='#account';
+    $('#forgotq form').onsubmit=async function check(e){e.preventDefault();try{
+      e.target.querySelector('.err').textContent='';
+      await api('sq',{action:'verify',answers:answersOf(e.target)});
+      e.target.innerHTML='<p>✓ Both answers are correct. Send your ticket within 15 minutes.</p><input name="text" maxlength="500" value="Please reset my password." aria-label="Ticket message"><button>Open password reset ticket</button><p class="err" role="alert"></p>';
+      e.target.onsubmit=async ev=>{ev.preventDefault();ev.stopImmediatePropagation();try{await api('help',{action:'create',subject:'Password reset',reason:'Reset password',text:e.target.elements.text.value});history.replaceState(null,'','/#help');helpPage()}catch(x){e.target.querySelector('.err').textContent=x.message}};
+    }catch(x){e.target.querySelector('.err').textContent=x.message}};
+  }
+};
+const secAuth=auth;
+auth=function(){document.getElementById('secq')?.remove();secAuth()};
 route();
 </script>
 </body></html>
