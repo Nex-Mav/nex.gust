@@ -53,6 +53,28 @@ async function identify(provider, code, redirect, env) {
   return c.sub;
 }
 
+// Roles: "nexero" owns the site, co-owners share the owner tools, admins handle tickets.
+const coowners = kv => kv.get('coowners') || [];
+const isOwner = (kv, n) => n === 'nexero' || coowners(kv).includes(n);
+const roleOf = (kv, n) => n === 'nexero' ? 'Owner' : coowners(kv).includes(n) ? 'Co-Owner' : (kv.get('helpers') || []).includes(n) ? 'Admin' : '';
+const monthKey = (back = 0) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7); };
+function monthTop(kv, month) {
+  const prefix = `m:${month}:`;
+  return [...kv.list({ prefix })].map(([k, views]) => ({ user: k.slice(prefix.length), views, u: kv.get('u:' + k.slice(prefix.length)) }))
+    .filter(e => e.u && e.u.page.extra?.showViews !== false).sort((a, b) => b.views - a.views).slice(0, 10)
+    .map(e => ({ user: e.user, name: e.u.page.name, views: e.views }));
+}
+// Runs on the first visit of a new month and rewards last month's top 10.
+function award(kv) {
+  const month = monthKey(1);
+  if (month < '2027-01' || kv.get('awarded') === month) return;
+  monthTop(kv, month).forEach((e, i) => {
+    const list = kv.get('badge:' + e.user) || [], name = `Top #${i + 1}`;
+    if (!list.some(x => x.name === name)) kv.put('badge:' + e.user, [...list, { name, desc: `Finished number ${i + 1} on the monthly leaderboard (${month}).` }]);
+  });
+  kv.put('awarded', month);
+}
+
 const RESULTS = {
   high: ['You know {n} so well they wanna give you a hug.', '{n} is wondering if you read their diary.', 'Certified best friend. {n} owes you snacks.', 'You and {n} basically share one brain.', '{n} would pick you for their team first.', 'Scary good. {n} has no secrets from you.', 'Matching bracelets with {n} are overdue.'],
   mid: ['Solid friend, but {n} still has some lore for you.', '{n} says: nice try, hang out more.', 'You know {n} about as well as their favourite barista.', 'Halfway to bestie. {n} is rooting for you.', '{n} is giving you a polite thumbs up.', 'Not bad. A sleepover with {n} would fix this.'],
@@ -113,9 +135,8 @@ function api(kv, method, parts, b, token, ip) {
   }
 
   // Top 10 by views. Pages that hide their view count are left out.
-  if (method === 'GET' && route === 'top') return { top: [...kv.list({ prefix: 'u:' })]
-    .map(([k, u]) => ({ user: k.slice(2), name: u.page.name, views: u.views, hide: u.page.extra?.showViews === false }))
-    .filter(e => !e.hide && e.views > 0).sort((x, y) => y.views - x.views).slice(0, 10).map(({ hide, ...e }) => e) };
+  if (method === 'GET' && route === 'top') { award(kv); return { top: monthTop(kv, monthKey()) }; }
+  if (method === 'GET' && route === 'badges') { award(kv); return { role: roleOf(kv, name), badges: kv.get('badge:' + name) || [] }; }
 
   if (route === 'me') {
     if (!me) fail(401, 'Log in first.');
@@ -134,9 +155,9 @@ function api(kv, method, parts, b, token, ip) {
         motion: slug(b.motion, 'off'),
         extra: extra(b.extra),
         angle: Math.min(360, Math.max(0, +b.angle || 0)), power: Math.min(20, Math.max(1, +b.power || 8)) };
-      const quiz = cleanQuiz(b.quiz), vault = cleanQuiz(b.vault).slice(0, 10).map(q => ({ q: q.q, a: q.a.slice(0, 2) }));
+      const quiz = cleanQuiz(b.quiz), vault = cleanQuiz(b.vault).slice(0, 10);
       if (JSON.stringify(quiz) !== JSON.stringify(u.quiz)) { u.quiz = quiz; u.board = []; }
-      const used = new Set(quiz.map(q => `qi:${me}:${q.img}`));
+      const used = new Set([...quiz, ...vault].map(q => `qi:${me}:${q.img}`));
       for (const [key] of [...kv.list({ prefix: `qi:${me}:` })]) if (!used.has(key)) kv.delete(key);
       if (JSON.stringify(vault) !== JSON.stringify(u.vault || [])) { u.vault = vault; u.tries = []; }
       u.secret = str(b.secret, 500).replace(/(https?:\/\/|www\.)\S+/gi, '[link removed]');
@@ -166,7 +187,7 @@ function api(kv, method, parts, b, token, ip) {
     } else {
       const seen = `seen:${name}:${today}:${digest((kv.get('salt') || '') + ip)}`;
       if (kv.get(seen)) return { ok: true };
-      kv.put(seen, 1); add(s.days, today); add(s.cc, str(b.cc, 2)); add(s.ref, str(b.ref, 60).replace(/[^a-z0-9.-]/gi, '') || 'direct');
+      kv.put(seen, 1); add(s.days, today); kv.put(`m:${monthKey()}:${name}`, (kv.get(`m:${monthKey()}:${name}`) || 0) + 1); add(s.cc, str(b.cc, 2)); add(s.ref, str(b.ref, 60).replace(/[^a-z0-9.-]/gi, '') || 'direct');
       for (const d of Object.keys(s.days).sort().slice(0, -30)) delete s.days[d];
     }
     kv.put('st:' + name, s);
@@ -278,6 +299,11 @@ export class Store extends DurableObject {
       for (const p of ['a:', 'b:', 'g:', 'st:']) move(p + old, p + n);
       for (const p of ['au:', 'qi:', 'seen:']) for (const [k] of [...kv.list({ prefix: p + old + ':' })]) move(k, p + n + k.slice((p + old).length));
       for (const p of ['s:', 'o:']) for (const [k, who] of [...kv.list({ prefix: p })]) if (who === old) kv.put(k, n);
+      for (const [k, t] of [...kv.list({ prefix: 'help:' })]) kv.put(k, { ...t, user: t.user === old ? n : t.user, assignee: t.assignee === old ? n : t.assignee });
+      kv.put('helpers', (kv.get('helpers') || []).map(h => h === old ? n : h));
+      kv.put('coowners', coowners(kv).map(h => h === old ? n : h));
+      move('badge:' + old, 'badge:' + n);
+      move(`m:${monthKey()}:${old}`, `m:${monthKey()}:${n}`);
       return { user: n };
     }
     if (route === 'password') {
@@ -327,10 +353,26 @@ export class Store extends DurableObject {
   admin(req, b) {
     const kv = this.ctx.storage.kv, t = req.headers.get('Authorization') || '';
     if (limited('admin' + (req.headers.get('CF-Connecting-IP') || 'local'), 30)) fail(429, 'Too many tries. Wait a minute.');
-    if (!/^[0-9a-f]{32}$/.test(t) || kv.get('s:' + t) !== 'nexero') fail(403, 'Admins only.');
+    const me = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t);
+    if (!me || !isOwner(kv, me)) fail(403, 'Admins only.');
     const n = String(b.user || ''), signOut = () => { for (const [k, who] of [...kv.list({ prefix: 's:' })]) if (who === n) kv.delete(k); };
+    if (b.action === 'coowner' || b.action === 'badge') {
+      const who = str(b.user, 20).toLowerCase().replace(/^@/, '');
+      if (!kv.get('u:' + who)) fail(404, 'No user with that name.');
+      if (b.action === 'coowner') {
+        if (me !== 'nexero') fail(403, 'Only the owner can change co-owners.');
+        kv.put('coowners', b.remove ? coowners(kv).filter(x => x !== who) : [...new Set([...coowners(kv), who])]);
+      } else {
+        const name = str(b.name, 24), desc = str(b.desc, 160), list = (kv.get('badge:' + who) || []).filter(x => x.name !== name);
+        if (!name || (!b.remove && !desc)) fail(400, 'Give the badge a name and description.');
+        if (/^(owner|co-?owner|admin|top #)/i.test(name) && !b.remove) fail(400, 'That name is kept for automatic badges.');
+        kv.put('badge:' + who, b.remove ? list : [...list, { name, desc }].slice(-12));
+      }
+      return { ok: true };
+    }
     if (b.action !== 'list') {
-      if (n === 'nexero') fail(400, 'You cannot do that to the admin account.');
+      if (n === 'nexero') fail(400, 'You cannot do that to the owner.');
+      if (coowners(kv).includes(n) && me !== 'nexero') fail(403, 'Only the owner can do that to a co-owner.');
       const live = kv.get('u:' + n), gone = kv.get('del:' + n);
       if (b.action === 'delete' && live) { kv.put('del:' + n, live); kv.delete('u:' + n); signOut(); return { ok: true }; }
       if (b.action === 'recover' && gone) { kv.put('u:' + n, gone); kv.delete('del:' + n); return { ok: true }; }
@@ -346,7 +388,50 @@ export class Store extends DurableObject {
     let count = kv.get('count') || 0;
     for (const e of all.filter(e => !e.u.num).sort((x, y) => (x.u.joined || 0) - (y.u.joined || 0))) { e.u.num = ++count; kv.put(e.k, e.u); }
     kv.put('count', count);
-    return { users: all.map(e => ({ user: e.user, num: e.u.num, joined: e.u.joined || 0, deleted: e.deleted, social: !e.u.pw })).sort((x, y) => x.num - y.num) };
+    return { me, coowners: coowners(kv), users: all.map(e => ({ user: e.user, num: e.u.num, joined: e.u.joined || 0, deleted: e.deleted, social: !e.u.pw })).sort((x, y) => x.num - y.num) };
+  }
+
+  // Help tickets. "nexero" picks helpers; helpers and nexero see every ticket.
+  help(req, b) {
+    const kv = this.ctx.storage.kv, t = req.headers.get('Authorization') || '';
+    const me = /^[0-9a-f]{32}$/.test(t) && kv.get('s:' + t);
+    if (!me || !kv.get('u:' + me)) fail(401, 'Log in first.');
+    if (limited('help' + me, 40)) fail(429, 'Slow down a little.');
+    const helpers = kv.get('helpers') || [], owner = isOwner(kv, me), staff = owner || helpers.includes(me);
+    const picture = () => {
+      if (!b.img) return '';
+      const data = image(b.img);
+      if (!data || data.length > 4e5) fail(400, 'That image could not be used.');
+      const key = id(); kv.put('hi:' + key, data); return key;
+    };
+    const all = () => [...kv.list({ prefix: 'help:' })].map(([, v]) => v);
+    if (b.action === 'helper') {
+      if (!owner) fail(403, 'Admins only.');
+      const n = str(b.user, 20).toLowerCase().replace(/^@/, '');
+      if (!b.remove && !kv.get('u:' + n)) fail(404, 'No user with that name.');
+      kv.put('helpers', b.remove ? helpers.filter(h => h !== n) : [...new Set([...helpers, n])]);
+      return { helpers: kv.get('helpers') };
+    }
+    if (b.action === 'create') {
+      const subject = str(b.subject, 80), text = str(b.text, 1000);
+      const reason = ['Reset password', 'Lost or hacked account', 'Delete my account', 'Bug report', 'Report a user', 'Feature request', 'Other'].includes(b.reason) ? b.reason : '';
+      if (!subject || !reason || !text) fail(400, 'Fill in the subject, reason and details.');
+      if (all().filter(x => x.user === me && x.open).length >= 5) fail(400, 'Close a ticket before opening another.');
+      const ticket = { id: id(), user: me, subject, reason, open: true, assignee: '', at: Date.now(), messages: [{ from: me, text, img: picture(), at: Date.now() }] };
+      kv.put('help:' + ticket.id, ticket);
+    } else if (b.action !== 'list') {
+      const x = kv.get('help:' + str(b.id, 32));
+      if (!x || (!staff && x.user !== me)) fail(404, 'Ticket not found.');
+      if (b.action === 'close') x.open = false;
+      else if (b.action === 'assign' && owner) x.assignee = helpers.includes(b.user) || isOwner(kv, b.user) ? b.user : '';
+      else if (b.action === 'reply' && x.open) {
+        const text = str(b.text, 1000);
+        if ((!text && !b.img) || x.messages.length >= 60) fail(400, 'That reply cannot be added.');
+        x.messages.push({ from: me, text, img: picture(), at: Date.now() });
+      } else fail(400, 'That cannot be done.');
+      kv.put('help:' + x.id, x);
+    }
+    return { me, staff, owner, helpers: staff ? helpers : [], tickets: all().filter(x => staff || x.user === me).sort((p, q) => q.open - p.open || q.at - p.at).slice(0, 100) };
   }
 
   picture(req, [, name, pic], raw, reply) {
@@ -395,6 +480,13 @@ export class Store extends DurableObject {
       if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
       const parts = url.pathname.slice(5).split('/');
       if (parts[0] === 'admin') return reply(200, this.admin(req, JSON.parse(raw || '{}')));
+      if (parts[0] === 'help' && req.method === 'GET') {
+        const data = /^[0-9a-f]{32}$/.test(parts[1]) && this.ctx.storage.kv.get('hi:' + parts[1]);
+        if (!data) return reply(404, { error: 'No image.' });
+        const [head, body] = data.split(',');
+        return new Response(Buffer.from(body, 'base64'), { headers: { 'Content-Type': head.slice(5).split(';')[0], 'X-Content-Type-Options': 'nosniff' } });
+      }
+      if (parts[0] === 'help') return reply(200, this.help(req, JSON.parse(raw || '{}')));
       if (parts[0] === 'qimg') return this.picture(req, parts, raw, reply);
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
       if (req.method === 'POST' && ['ticket', 'claim', 'rename', 'password', 'email', 'forgot', 'reset'].includes(parts[0]))
