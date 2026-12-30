@@ -416,7 +416,7 @@ function auth(){
   <section>${ic('palette','about-icon')}<h2>Make it yours</h2><p>Themes, wallpapers, snow and rain, a waving banner and your own music.</p></section>
   <section>${ic('gamepad','about-icon')}<h2>Play with friends</h2><p>Run a fake friend test, hide a secret in a trust vault, and collect space messages that stay sealed until the day you choose.</p></section>
   <section class="center">${ic('code','about-icon')}<h2>Who made it?</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p></section></div>
-  <footer class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="mailto:nexero.projects@gmail.com" aria-label="Email">${ic('letter')}</a></footer><p class="center"><small>Icons: Solar by 480 Design (CC BY 4.0) and Pixelarticons, via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a></small></p>`;
+  <footer class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com" target="_blank" rel="noopener" aria-label="Email">${ic('letter')}</a></footer><p class="center"><small>Icons: Solar by 480 Design (CC BY 4.0) and Pixelarticons, via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a></small></p>`;
   if(location.protocol==='file:')$('#err').textContent='Open the deployed site, not this file.';
   on('#forgot','submit',async e=>{await api('forgot',Object.fromEntries(new FormData(e.target)));alert('If those details match an account, a reset link is on its way.')});
   const enter=(form,path)=>on(form,'submit',async e=>{e.target.querySelector('.err').textContent='';const d=await api(path,Object.fromEntries(new FormData(e.target)));keep(d.token);history.replaceState(null,'','/');route()});
@@ -516,7 +516,7 @@ async function edit(){
   on('#f','submit',async()=>{
     const rows=k=>f.elements[k].value.split('\n').filter(s=>s.trim()).map(s=>s.split('|').map(t=>t.trim()));
     await api('me',{...p,links:rows('links').map(([a,...b])=>b.length?{label:a,url:b.join('|')}:{label:'',url:a}),quiz:d.quiz,vault:d.vault,secret:f.elements.secret.value,opens:$('#spaceOn').checked&&$('#seal').checked&&f.elements.opens.value?new Date(f.elements.opens.value).getTime():0},'PUT');
-    alert('Page saved.');edit();
+    saved();
   });
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
   $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
@@ -694,7 +694,7 @@ edit=async function(){
   // Unsaved changes popup.
   const dirty=e=>{if(['q','url','lab','tag'].includes(e.target.id)||$('#unsaved'))return;
     app.insertAdjacentHTML('beforeend','<div id="unsaved" role="status">You have unsaved changes!<button class="no">Cancel</button><button class="yes">Save</button></div>');
-    $('#unsaved .no').onclick=()=>edit();$('#unsaved .yes').onclick=()=>f.requestSubmit()};
+    $('#unsaved .no').onclick=()=>quietReload();$('#unsaved .yes').onclick=()=>f.requestSubmit()};
   f.addEventListener('input',dirty);f.addEventListener('change',dirty);
   f.addEventListener('click',e=>{if(e.target.closest('#chips a,#chosen button,#found button,#resetc,.wheel'))dirty({target:f})});
   // Overview cards can be clicked.
@@ -709,7 +709,7 @@ edit=async function(){
   }});
   const peek=$('#peek'),toggle=peek.onclick;peek.innerHTML=chev(LEFT);
   peek.onclick=()=>{toggle();peek.innerHTML=chev(LEFT)};
-  app.insertAdjacentHTML('beforeend',`<section class="center" data-p="account"><h2>Credits</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p><div class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="mailto:nexero.projects@gmail.com" aria-label="Email">${ic('letter')}</a></div><p><small>Icons: Solar by 480 Design (CC BY 4.0), Pixelarticons via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a>, and Simple Icons.</small></p></section>`);
+  app.insertAdjacentHTML('beforeend',`<section class="center" data-p="account"><h2>Credits</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p><div class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com" target="_blank" rel="noopener" aria-label="Email">${ic('letter')}</a></div><p><small>Icons: Solar by 480 Design (CC BY 4.0), Pixelarticons via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a>, and Simple Icons.</small></p></section>`);
   show();
 };
 
@@ -920,7 +920,7 @@ body:has(#back) #mode{right:62px}
 async function topPage(){
   onhashchange=()=>route();app.className='';scrollTo(0,0);document.title='Top profiles | nex.gust by Nexero';
   look({theme:'midnight'});
-  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1 class="center">Top 10 profiles</h1><p class="center">Ranked by views</p><div id="ranks">Loading…</div>`;
+  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1 class="center">Top 10 profiles</h1><p class="center">Most views this month. Top 10 earn a badge.</p><div id="ranks">Loading…</div>`;
   $('#back').onclick=()=>{history.replaceState(null,'','/');route()};
   try{const {top}=await api('top');
     $('#ranks').innerHTML=top.map((e,i)=>`<a class="row rank" href="/${esc(e.user)}" target="_blank" rel="noopener"><b class="no">${i+1}</b><span><b>${esc(e.name)}</b><br><small>@${esc(e.user)}</small></span><span style="flex:none">${ic('eye')} ${+e.views}</span></a>`).join('')||'<section>No views yet.</section>';
@@ -967,7 +967,7 @@ async function adminPage(){
 const adminEdit=edit;
 edit=async function(){
   await adminEdit();
-  const nav=$('.dash');if(!nav||(await api('me')).user!=='nexero')return;
+  const nav=$('.dash');if(!nav||!['Owner','Co-Owner'].includes((await api('badges/'+(await api('me')).user)).role))return;
   nav.querySelector('a[href="#account"]').insertAdjacentHTML('beforebegin',`<a href="/#admin" id="adminlink">${ic('shield-user')}Admin</a>`);
   $('#adminlink').onclick=e=>{e.preventDefault();adminPage()};
 };
@@ -1039,6 +1039,141 @@ visit=async function(name){
   if(location.search==='?preview')return;
   app.insertAdjacentHTML('beforeend','<div id="made"><a href="/">Made with <b>Nex.Gust</b><small>Make your own page</small></a><button type="button" aria-label="Close">✕</button></div>');
   $('#made button').onclick=()=>$('#made').remove();
+};
+</script>
+<style>
+nav.dash .sub{color:#8e8e93}nav.dash .sub.on{color:#fff;background:none}[data-theme=paper] nav.dash .sub.on{color:#000}
+body.quiet #app *{animation:none!important;transition:none!important}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+</style>
+<script>
+// Save: what is on screen is already right, so only update the labels and the preview.
+function saved(){
+  $('#unsaved')?.remove();
+  if($('#saved'))$('#saved').textContent='✓ saved';
+  const name=$('#f [name=name]')?.value.trim();if(name&&$('.chip b'))$('.chip b').textContent=name;
+  const frame=$('#live iframe');if(frame)frame.src=frame.src;
+}
+// Cancel: rebuild behind a frozen picture of the screen, so nothing flashes.
+async function quietReload(){
+  document.body.classList.add('quiet');
+  const run=()=>edit();
+  if(document.startViewTransition)await document.startViewTransition(run).finished.catch(()=>{});else await run();
+  setTimeout(()=>document.body.classList.remove('quiet'),50);
+}
+</script>
+<style>
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;padding:0;border:0;background:transparent;cursor:pointer;--on:#fff;--off:#000;--line:linear-gradient(90deg,var(--on) var(--fill,50%),var(--off) var(--fill,50%))}
+[data-theme=paper] input[type=range]{--on:#000;--off:#d1d1d6}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border:0;border-radius:99px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border:0;border-radius:50%;background:var(--on)}
+input[type=range]::-moz-range-track{height:8px;border:0;border-radius:99px;background:var(--line)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--on)}
+</style>
+<script>
+// The filled part of each slider follows its value.
+const paintSliders=()=>document.querySelectorAll('input[type=range]').forEach(r=>{
+  const min=+r.min||0,max=r.max===''?100:+r.max;r.style.setProperty('--fill',(r.value-min)/(max-min)*100+'%');
+});
+document.addEventListener('input',paintSliders);setInterval(paintSliders,200);
+</script>
+<style>
+*,*::before,*::after{border:0!important}
+button,a.link,a.link.social,.gb .sign,nav.dash button,.tile,.row,.pills button,.icongrid button,.assets .asset>button{background-color:color-mix(in srgb,var(--text) 24%,transparent)}
+.pills button.on{background-color:var(--text)}#back{background-color:#000}
+.contact{display:flex;gap:10px;justify-content:center;margin-top:8px}nav.dash .contact a{width:44px;height:44px;flex:none;padding:0;justify-content:center;border-radius:14px;background:color-mix(in srgb,var(--text) 24%,transparent)}.contact .ic{width:24px;height:24px;margin:0}
+.drop-own{position:relative}.drop-own>button{text-align:left}.drop-own>div{display:none;background:var(--card);border-radius:16px;padding:6px;box-shadow:0 10px 30px #0008}.drop-own.open>div{display:block}.drop-own>div button{display:block;text-align:left;margin:2px 0}
+</style>
+<script>
+const GMAIL='https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com';
+const contacts=()=>`<div class="contact"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Our Discord">${ic('discord')}</a><a href="${GMAIL}" target="_blank" rel="noopener" aria-label="Email us with Gmail">${ic('letter')}</a></div>`;
+// Our own dropdown: a button that opens a list.
+function dropdown(box,list,value,label,pick){
+  box.className='drop-own';
+  box.innerHTML=`<button type="button" aria-haspopup="listbox">${esc(value||label)} ▾</button><div role="listbox">${list.map(o=>`<button type="button" role="option" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  box.onclick=e=>{const v=e.target.dataset.v;if(v!==undefined){box.firstChild.textContent=v+' ▾';pick(v)}box.classList.toggle('open',v===undefined&&!box.classList.contains('open'))};
+}
+const REASONS=['Reset password','Lost or hacked account','Delete my account','Bug report','Report a user','Feature request','Other'];
+async function helpPage(){
+  onhashchange=()=>route();app.className='';scrollTo(0,0);document.title='Help | nex.gust by Nexero';
+  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1>Help</h1><section><h2>Contact us</h2><p>Locked out? Message us here.</p>${contacts()}</section><div id="helpbody"></div>`;
+  $('#back').onclick=()=>{history.replaceState(null,'','/');route()};
+  const body=$('#helpbody');
+  if(!token){body.innerHTML='<section>Log in to open a ticket.</section>';return}
+  let reason='';
+  const show=d=>{
+    body.innerHTML=`<section><h2>Open a ticket</h2><form id="new"><input name="subject" maxlength="80" placeholder="Subject" required><div id="reason"></div><textarea name="text" rows="4" maxlength="1000" placeholder="What happened? Never include your password." required></textarea><label>Add a picture (optional)<input type="file" accept="image/*" class="pic"></label><button>Send ticket</button><p class="err" role="alert"></p></form></section><h2>${d.staff?'All tickets':'Your tickets'}</h2>${d.tickets.map(t=>`<section data-id="${esc(t.id)}"><h2>${esc(t.subject)}</h2><p><small>${t.open?'Open':'Closed'} · ${esc(t.reason)} · @${esc(t.user)}${t.assignee?' · helper @'+esc(t.assignee):''}</small></p>${t.messages.map(m=>`<p style="white-space:pre-wrap"><b>@${esc(m.from)}</b> <small>${new Date(m.at).toLocaleString()}</small><br>${esc(m.text)}</p>${m.img?`<a href="/api/help/${esc(m.img)}" target="_blank" rel="noopener"><img class="shot" alt="Attached picture" src="/api/help/${esc(m.img)}"></a>`:''}`).join('')}${t.open?`${d.owner?'<div class="who-helps"></div>':''}<textarea maxlength="1000" rows="2" placeholder="Reply" aria-label="Reply"></textarea><input type="file" accept="image/*" class="pic" aria-label="Attach a picture"><button data-a="reply">Send reply</button><button data-a="close">Close ticket</button>`:''}</section>`).join('')||'<section>No tickets yet.</section>'}`;
+    reason='';dropdown($('#reason'),REASONS,'','Choose a reason',v=>reason=v);
+    on('#new','submit',async e=>{show(await api('help',{action:'create',reason,img:await attached(e.target),...Object.fromEntries(new FormData(e.target))}))});
+    body.querySelectorAll('section[data-id]').forEach(s=>{
+      const id=s.dataset.id,t=d.tickets.find(x=>x.id===id),who=s.querySelector('.who-helps');
+      if(who)dropdown(who,['nexero',...d.helpers],t.assignee,'Assign a helper',async user=>show(await api('help',{action:'assign',id,user})));
+      s.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{try{show(await api('help',{action:b.dataset.a,id,text:s.querySelector('textarea')?.value,img:b.dataset.a==='reply'?await attached(s):''}))}catch(x){alert(x.message)}});
+    });
+  };
+  try{show(await api('help',{action:'list'}))}catch(e){body.textContent=e.message}
+}
+const openHelp=e=>{e.preventDefault();history.replaceState(null,'','/#help');helpPage()};
+const helpEdit=edit;
+edit=async function(){
+  await helpEdit();
+  const nav=$('.dash');if(!nav)return;
+  nav.querySelector('a[href="#account"]').insertAdjacentHTML('beforebegin',`<a href="/#help" id="helplink">${ic('question-circle')}Help</a>`);
+  $('#helplink').onclick=openHelp;
+  (nav.querySelector('.chip')||nav.lastElementChild).insertAdjacentHTML('beforebegin',contacts());
+};
+const helpAuth=auth;
+auth=function(){helpAuth();app.insertAdjacentHTML('beforeend','<a class="link" href="/#help" id="helplink">Help and contact</a>');$('#helplink').onclick=openHelp};
+const helpAdmin=adminPage;
+adminPage=async function(){
+  await helpAdmin();
+  $('#panel').insertAdjacentHTML('beforebegin','<section><h2>Admins</h2><p>Admins can answer and close tickets.</p><form id="helper"><input name="user" placeholder="Username" required><button>Add admin</button><p class="err" role="alert"></p></form><div id="helpers"></div><button type="button" id="tickets">Open tickets</button></section>');
+  const list=d=>{$('#helpers').innerHTML=d.helpers.map(n=>`<div class="row">@${esc(n)}<button type="button" data-n="${esc(n)}" style="width:auto;margin-left:auto">Remove</button></div>`).join('');
+    $('#helpers').querySelectorAll('button').forEach(b=>b.onclick=async()=>list(await api('help',{action:'helper',user:b.dataset.n,remove:true})))};
+  on('#helper','submit',async e=>{list(await api('help',{action:'helper',user:e.target.elements.user.value}));e.target.reset()});
+  $('#tickets').onclick=openHelp;
+  list(await api('help',{action:'list'}));
+};
+const helpRoute=route;
+route=function(){if(location.pathname==='/'&&location.hash==='#help')helpPage();else helpRoute()};
+</script>
+<style>
+.shot{max-width:100%;max-height:260px;border-radius:14px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0;grid-column:1/-1}.badges button{width:auto;margin:0;padding:6px 12px;border-radius:99px;font-size:.85rem}
+#badgeinfo{width:min(320px,90vw);text-align:center}
+</style>
+<script>
+// Pictures are shrunk, not cropped, so screenshots stay readable.
+async function attached(box){
+  const file=box.querySelector('.pic')?.files[0];if(!file)return '';
+  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('That file is not an image.'));i.src=URL.createObjectURL(file)});
+  const c=document.createElement('canvas');let k=Math.min(1,1400/Math.max(img.width,img.height)),q=.85,d;
+  c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>39e4&&q>.2);
+  return d;
+}
+const ROLES={'Owner':['crown','Owns and runs nex.gust.'],'Co-Owner':['crown-minimalistic','Helps the owner run nex.gust.'],'Admin':['shield-user','Helps users with tickets.']};
+const badgeVisit=visit;
+visit=async function(name){
+  await badgeVisit(name);
+  const hero=$('.hero');if(!hero)return;
+  const {role,badges}=await api('badges/'+name);
+  const all=[...(role?[{name:role,desc:ROLES[role][1],icon:ROLES[role][0]}]:[]),...badges.map(b=>({...b,icon:b.name.startsWith('Top #')?'cup-star':'star'}))];
+  if(!all.length)return;
+  hero.querySelector('h1').insertAdjacentHTML('afterend',`<div class="badges">${all.map((b,i)=>`<button type="button" data-i="${i}">${ic(b.icon)} ${esc(b.name)}</button>`).join('')}</div>`);
+  hero.querySelector('.badges').onclick=e=>{const b=all[e.target.closest('button')?.dataset.i];if(!b)return;
+    const d=document.createElement('dialog');d.id='badgeinfo';d.innerHTML=`<h2>${ic(b.icon)} ${esc(b.name)}</h2><p>${esc(b.desc)}</p><button type="button">Close</button>`;
+    app.append(d);d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal()};
+};
+const roleAdmin=adminPage;
+adminPage=async function(){
+  await roleAdmin();
+  const {me,coowners}=await api('admin',{action:'list'});
+  $('#panel').insertAdjacentHTML('beforebegin',`<section><h2>Give a badge</h2><form id="badge"><input name="user" placeholder="Username" required><input name="name" maxlength="24" placeholder="Badge name" required><input name="desc" maxlength="160" placeholder="Description (not needed to remove)"><button value="">Give badge</button><button value="1">Remove badge</button><p class="err" role="alert"></p></form></section>
+  ${me==='nexero'?`<section><h2>Co-owners</h2><p>${coowners.map(n=>'@'+esc(n)).join(', ')||'None yet.'}</p><form id="co"><input name="user" placeholder="Username" required><button value="">Add co-owner</button><button value="1">Remove co-owner</button><p class="err" role="alert"></p></form></section>`:''}`);
+  const send=(form,action,done)=>on(form,'submit',async e=>{e.target.querySelector('.err').textContent='';await api('admin',{action,...Object.fromEntries(new FormData(e.target)),remove:!!e.submitter?.value});done()});
+  send('#badge','badge',()=>{$('#badge').reset();alert('Badges updated.')});
+  if($('#co'))send('#co','coowner',()=>adminPage());
 };
 route();
 </script>
