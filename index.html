@@ -1336,7 +1336,7 @@ auth=function(){document.getElementById('secq')?.remove();secAuth()};
 <style>
 .badge{margin-left:auto;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#ff3b30;color:#fff;font:700 .7rem/20px system-ui;text-align:center;flex:none}
 nav.dash a[href="#inbox"] .ic,nav.dash .contact #bell{position:relative}
-nav.dash a[href="#inbox"] .badge{position:absolute;margin:0;left:25px;top:2px;min-width:16px;height:16px;padding:0 4px;font-size:.6rem;line-height:16px}nav.dash a[href="#inbox"] .ic{margin-right:12px}
+nav.dash a[href="#inbox"] .badge{position:absolute;margin:0;left:24px;top:0;min-width:16px;height:16px;padding:0 4px;font-size:.6rem;line-height:16px}
 nav.dash a[href="#inbox"]{position:relative}
 nav.dash .contact #bell{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;flex:none;background:#48484a!important;color:#fff;border:0}
 #bell .badge{position:absolute;top:-6px;right:-6px;margin:0}
@@ -1391,6 +1391,66 @@ adminPage=async function(){
     try{await api('notes',{action:'post',title:f.elements.title.value,text:f.elements.text.value,img:await attached(f)});await adminPage()}finally{btn.disabled=false}});
   $('#news').addEventListener('click',async e=>{const b=e.target.closest('[data-id]');if(!b||!confirm('Delete this announcement for everyone?'))return;
     try{await api('notes',{action:'delete',id:b.dataset.id});await adminPage()}catch(x){alert(x.message)}});
+};
+</script>
+<style>
+/* Dashboard look: soft glow, hairline cards, quiet side bar, white toggles */
+main:has(.dash)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 60% at 0 0,color-mix(in srgb,var(--text) 11%,transparent),transparent 70%)}
+main:has(.dash) section{border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:14px;box-shadow:0 10px 30px #0003}
+main:has(.dash) nav.dash{border-right:1px solid color-mix(in srgb,var(--text) 9%,transparent)}
+nav.dash>a,nav.dash .sub{border-radius:12px!important;color:color-mix(in srgb,var(--text) 45%,transparent);background:transparent;transition:background .25s,color .25s,scale .15s}
+nav.dash>a:hover,nav.dash .sub:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent)}
+nav.dash>a.on,nav.dash .sub.on{background:color-mix(in srgb,var(--text) 14%,transparent)!important;color:var(--text)!important;font-weight:600}
+nav.dash>a:active{scale:.97}
+nav.dash>a .ic{opacity:.6}nav.dash>a.on .ic,nav.dash>a:hover .ic{opacity:1;background-color:currentColor}
+.stats>*,main:has(.dash) .row{transition:background .2s,translate .2s,filter .2s}
+.stats>*:hover{translate:0 -2px}main:has(.dash) .row:hover{filter:brightness(1.25)}
+main:has(.dash) input[type=checkbox]{border-radius:99px;border:0;background:color-mix(in srgb,var(--text) 22%,transparent)}
+main:has(.dash) input[type=checkbox]::after{border-radius:50%;width:24px;height:24px;top:3px;left:3px;background:var(--text)}
+main:has(.dash) input[type=checkbox]:checked{background:var(--text)}
+main:has(.dash) input[type=checkbox]:checked::after{background:var(--bg);translate:22px 0}
+/* Blur into focus when a tab opens and as cards scroll into view */
+@keyframes focusin{from{opacity:0;filter:blur(10px);translate:0 14px}}
+@media(prefers-reduced-motion:no-preference){
+main:has(.dash) section:not([hidden]){animation:focusin .45s ease backwards}
+@supports(animation-timeline:view()){main:has(.dash) section>section,main:has(.dash) .cols>section{animation:focusin linear backwards;animation-timeline:view();animation-range:entry 0% entry 45%}}
+}
+#res li{list-style:none;margin:10px 0;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--text) 6%,transparent)}#res ul{padding:0}
+#res p,#resopen p{white-space:pre-wrap;overflow-wrap:anywhere}#res textarea,#res input{width:100%;box-sizing:border-box}
+#resopen h2{padding-right:44px}#resopen .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
+</style>
+<script>
+const resEdit=edit;
+let resTimer;
+edit=async function(){
+  await resEdit();
+  if(!$('.dash')||$('#res'))return;
+  const tab=location.hash.slice(1).split('-')[0];
+  app.insertAdjacentHTML('beforeend',`<section id="res" data-p="home"${tab&&tab!=='home'?' hidden':''}><h2>New Year’s resolutions</h2><p>Only you can see these. Each one stays sealed until its opening time.</p><form><textarea name="text" rows="3" maxlength="1000" placeholder="This year I will…" aria-label="Your resolution" required></textarea><label>Opens on<input type="datetime-local" name="when" required></label><button>Seal it</button><p class="err" role="alert"></p></form><ul></ul></section>`);
+  const box=$('#res'),form=box.querySelector('form');
+  // Default: the next 31 December at 11:59 pm, in this device's time.
+  const end=new Date(new Date().getFullYear(),11,31,23,59);if(end<=Date.now())end.setFullYear(end.getFullYear()+1);
+  const local=new Date(end-end.getTimezoneOffset()*6e4).toISOString().slice(0,16);form.elements.when.value=local;form.elements.when.defaultValue=local;
+  const when=t=>new Date(t).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+  const draw=list=>{
+    if(!box.isConnected)return;
+    box.querySelector('ul').innerHTML=list.map(r=>`<li><small>${r.open?'Opened':'Sealed until'} ${when(r.openAt)}</small>${r.open?`<p>${esc(r.text)}</p>`:''}<button type="button" data-id="${r.id}">Delete</button></li>`).join('');
+    // Pop up anything that has just opened.
+    const due=list.find(r=>r.open&&!r.seen);
+    if(due&&!document.querySelector('dialog[open]')){
+      app.insertAdjacentHTML('beforeend',`<dialog id="resopen" aria-label="Your resolution has opened"><button type="button" class="x" aria-label="Close">✕</button><h2>Your resolution has opened</h2><p>${esc(due.text)}</p></dialog>`);
+      const d=$('#resopen');d.showModal();d.querySelector('.x').onclick=()=>d.close();
+      d.onclose=async()=>{d.remove();try{draw((await api('resolutions',{action:'seen',id:due.id})).list)}catch{}};
+    }
+    // Open by itself if the page is still on screen when the time comes.
+    clearTimeout(resTimer);const next=Math.min(...list.filter(r=>!r.open).map(r=>r.openAt));
+    if(isFinite(next))resTimer=setTimeout(load,Math.min(Math.max(next-Date.now(),0)+1500,2e9));
+  };
+  const load=async()=>{if(box.isConnected)try{draw((await api('resolutions',{})).list)}catch(x){box.querySelector('.err').textContent=x.message}};
+  on('#res form','submit',async e=>{const f=e.target;draw((await api('resolutions',{action:'add',text:f.elements.text.value,openAt:new Date(f.elements.when.value).getTime()})).list);f.reset()});
+  box.querySelector('ul').onclick=async e=>{const b=e.target.closest('[data-id]');if(!b||!confirm('Delete this resolution?'))return;
+    try{draw((await api('resolutions',{action:'delete',id:b.dataset.id})).list)}catch(x){alert(x.message)}};
+  load();
 };
 route();
 </script>
