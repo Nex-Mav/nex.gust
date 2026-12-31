@@ -151,6 +151,14 @@ nav.dash #share{display:none}
 .dash.open~#shade{display:block}
 }
 @media(prefers-reduced-motion:reduce){nav.dash{transition:none!important}}
+/* One arrow everywhere: the back chevron at 90 degrees */
+:root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 5 8.5 12l7 7'/%3E%3C/svg%3E")}
+.chv,.drop-own>button::after,summary::before{display:inline-block;width:1em;height:1em;vertical-align:-.15em;background:currentColor;-webkit-mask:var(--chev) center/contain no-repeat;mask:var(--chev) center/contain no-repeat}
+.chv.down,.drop-own>button::after{rotate:-90deg}
+.drop-own>button::after{content:"";margin-left:6px}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+summary::before{content:"";margin-right:6px;rotate:180deg;transition:rotate .15s}details[open]>summary::before{rotate:-90deg}
+select{-webkit-appearance:none;appearance:none;padding-right:36px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.5l7 7 7-7'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:18px!important}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -344,7 +352,7 @@ function wheel(box,input){
 }
 function spacePage(d){
   onhashchange=()=>edit();app.className='';scrollTo(0,0);document.title='Space messages | nex.gust by Nexero';
-  app.innerHTML=`<button id="back">‹ Back</button><section class="space"><h1>${ic('planet')} Space messages</h1></section>${d.capsule.map(m=>`<section><h2>${esc(m.sticker)} ${esc(m.from||'Anonymous')}</h2><p>${esc(m.text)}</p>${m.song?`<a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-id="${esc(m.id)}">Delete</button></section>`).join('')||'<section>Nothing has landed yet.</section>'}`;
+  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><section class="space"><h1>${ic('planet')} Space messages</h1></section>${d.capsule.map(m=>`<section><h2>${esc(m.sticker)} ${esc(m.from||'Anonymous')}</h2><p>${esc(m.text)}</p>${m.song?`<a href="${esc(m.song)}" target="_blank" rel="noopener noreferrer">Their song</a>`:''}<button data-id="${esc(m.id)}">Delete</button></section>`).join('')||'<section>Nothing has landed yet.</section>'}`;
   $('#back').onclick=()=>{history.replaceState(null,'','/#inbox');edit()};
   app.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.id,null,'DELETE');spacePage(await api('me'))});
 }
@@ -354,7 +362,7 @@ function builder(d,kind='quiz'){
   const blank=()=>({q:'',img:'',tf:false,a:['','','',''],c:0});
   const qs=d[kind].map(q=>{const tf=!!q.tf;return {q:q.q,img:q.img||'',tf,a:tf?['','','','']:[0,1,2,3].map(i=>q.a[i]||''),c:tf&&q.a[0]==='False'?1:0}});
   if(!qs.length)qs.push(blank());
-  app.innerHTML=`<button id="back">‹ Back</button><h1>Create your ${name}</h1><button id="starter">Add 10 starter questions</button><div id="list"></div><button id="plus" aria-label="Add question">+ Add question</button><button id="done">Save ${name}</button><p id="err" role="alert"></p>`;
+  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1>Create your ${name}</h1><button id="starter">Add 10 starter questions</button><div id="list"></div><button id="plus" aria-label="Add question">+ Add question</button><button id="done">Save ${name}</button><p id="err" role="alert"></p>`;
   const draw=()=>{
     $('#list').innerHTML=qs.map((q,n)=>`<section data-n="${n}"><h2>Question ${n+1}</h2>
       ${q.img?`<img class="qimg" alt="" src="/api/qimg/${d.user}/${esc(q.img)}">`:''}
@@ -458,7 +466,7 @@ function auth(){
   <dialog id="dlg"><h2 class="center">Sign In</h2><a class="link social" href="/auth/github/start">${ic('github')}Continue with GitHub</a><p class="center">or use a username</p>
   <form id="login"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password" required><button>Sign In</button><p class="err" role="alert"></p></form>
   <details><summary>Forgot your password?</summary><form id="forgot"><input name="user" placeholder="Username" required><input name="email" type="email" placeholder="Your recovery email" required><button>Email me a one-time password</button><p class="err" role="alert"></p></form></details><button id="close">Close</button></dialog>
-  <p class="center">Scroll to learn more ↓</p>
+  <p class="center">Scroll to learn more <i class="chv down" aria-hidden="true"></i></p>
   <div class="bento"><section>${ic('info-circle','about-icon')}<h2>What is nex.gust?</h2><p>A free profile page at your own address. Add your links, socials and tags, then share it with friends.</p></section>
   <section>${ic('palette','about-icon')}<h2>Make it yours</h2><p>Themes, wallpapers, snow and rain, a waving banner and your own music.</p></section>
   <section>${ic('gamepad','about-icon')}<h2>Play with friends</h2><p>Run a fake friend test, hide a secret in a trust vault, and collect space messages that stay sealed until the day you choose.</p></section>
@@ -615,7 +623,7 @@ async function edit(){
     <section><h2>Manage your account</h2><a class="row" href="#profile">${ic('pen')}Change display name</a><a class="row" href="#look">${ic('palette')}Customize page</a><a class="row" href="#account">${ic('settings')}Account settings</a><a class="row" href="/${d.user}">${ic('square-top-down')}My page</a></section></div></div>`);
   app.insertAdjacentHTML('beforeend',`<nav class="dash"><strong>nex.gust</strong>${PAGES.map(t=>`<a href="#${t}">${ic(NAV[t][1])}${NAV[t][0]}</a>`).join('')}<a class="side" href="/${d.user}">${ic('square-top-down')}My page</a></nav>`);
   $('.dash').append($('#share'));
-  const custLink=$('.dash a[href="#look"]');custLink.append(' ▾');
+  const custLink=$('.dash a[href="#look"]');custLink.insertAdjacentHTML('beforeend','<i class="chv down" aria-hidden="true"></i>');
   custLink.insertAdjacentHTML('afterend',Object.entries(SUBS).map(([k,[t]])=>`<a class="sub" href="#look-${k}">${t}</a>`).join(''));
   custLink.onclick=e=>{if(location.hash.startsWith('#look')){e.preventDefault();$('.dash').classList.toggle('drop')}};
   const show=()=>{const [first,sub='background']=location.hash.slice(1).split('-'),t=PAGES.includes(first)?first:'home';
@@ -698,7 +706,7 @@ const baseIc=ic;
 ic=(n,cls='')=>SI.includes(n)?`<span class="ic ${cls}" data-n="${n}" aria-hidden="true" style="--i:url('https://cdn.jsdelivr.net/npm/simple-icons@14.0.0/icons/${n}.svg')"></span>`:baseIc(n,cls);
 BRANDS.push(...SI);
 const chev=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const LEFT='M15 4.34 8.57 12 15 19.66';
+const LEFT='M15.5 5 8.5 12l7 7';
 
 const baseEdit=edit;
 edit=async function(){
@@ -1161,8 +1169,8 @@ const contacts=()=>`<div class="contact"><a href="https://discord.gg/BFfGcduSEA"
 // Our own dropdown: a button that opens a list.
 function dropdown(box,list,value,label,pick){
   box.className='drop-own';
-  box.innerHTML=`<button type="button" aria-haspopup="listbox">${esc(value||label)} ▾</button><div role="listbox">${list.map(o=>`<button type="button" role="option" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  box.onclick=e=>{const v=e.target.dataset.v;if(v!==undefined){box.firstChild.textContent=v+' ▾';pick(v)}box.classList.toggle('open',v===undefined&&!box.classList.contains('open'))};
+  box.innerHTML=`<button type="button" aria-haspopup="listbox">${esc(value||label)}</button><div role="listbox">${list.map(o=>`<button type="button" role="option" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  box.onclick=e=>{const v=e.target.dataset.v;if(v!==undefined){box.firstChild.textContent=v;pick(v)}box.classList.toggle('open',v===undefined&&!box.classList.contains('open'))};
 }
 const REASONS=['Reset password','Lost or hacked account','Delete my account','Bug report','Report a user','Feature request','Other'];
 async function helpPage(){
