@@ -131,6 +131,26 @@ nav.dash .contact [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-
 /* Share is a bare icon; log out keeps a grey button */
 nav.dash .chip #share2{background:none!important;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 nav.dash .chip #leave{background:#48484a;color:#fff;border:0}
+/* Phones and tablets: side bar as a slide-in drawer */
+#burger,#shade{display:none}
+img,video,iframe{max-width:100%}
+@media(max-width:1024px){
+main:has(.dash){padding:68px 16px 32px}
+main:has(.dash):has(#bar){padding-bottom:90px}
+#burger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:10px;width:44px;height:44px;margin:0;padding:0;z-index:8}
+#burger i{display:block;width:20px;height:2px;border-radius:2px;background:var(--text)}
+nav.dash{position:fixed;top:0;bottom:0;left:0;right:auto;width:min(280px,85vw);margin:0;padding:68px 14px 16px;flex-direction:column;flex-wrap:nowrap;gap:2px;overflow-x:hidden;overflow-y:auto;transform:none;translate:-105% 0;visibility:hidden;transition:translate .25s,visibility .25s;z-index:7;border-radius:0 20px 20px 0;background:var(--card)}
+nav.dash.open{translate:0 0;visibility:visible}
+nav.dash>a{flex:none}
+nav.dash>strong{display:block;flex:none;font-size:1.5rem;padding:0 14px 16px}
+nav.dash .sub{padding-left:44px;font-size:.9rem}
+nav.dash .contact{flex:none}
+nav.dash .chip{display:flex;flex:none}
+nav.dash #share{display:none}
+#shade{position:fixed;inset:0;background:#0008;z-index:6}
+.dash.open~#shade{display:block}
+}
+@media(prefers-reduced-motion:reduce){nav.dash{transition:none!important}}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -606,6 +626,13 @@ async function edit(){
     secs[0].hidden=['home','inbox','account'].includes(t);$('#preview').hidden=!['profile','look'].includes(t);
     app.querySelectorAll('.dash a').forEach(a=>a.classList.toggle('on',a.hash==='#'+t));scrollTo(0,0)};
   onhashchange=show;show();
+  // Phones and tablets: the side bar is a drawer opened by the three-line button.
+  app.insertAdjacentHTML('beforeend','<button type="button" id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button><div id="shade"></div>');
+  const dash=$('.dash'),burger=$('#burger'),menu=open=>{dash.classList.toggle('open',open);burger.setAttribute('aria-expanded',open)};
+  burger.onclick=()=>menu(!dash.classList.contains('open'));
+  $('#shade').onclick=()=>menu(false);
+  dash.addEventListener('click',e=>{const a=e.target.closest('a,#leave');if(a&&a.getAttribute('href')!=='#look')menu(false)});
+  app.onkeydown=e=>{if(e.key==='Escape')menu(false)};
   $('#out').onclick=()=>{keep('');auth()};
 }
 
@@ -730,7 +757,8 @@ edit=async function(){
     if(go[i]==='page')return location.href='/'+d.user;
     if(go[i]!=='rename')return location.hash=go[i];
     if($('#rename'))return $('#rename').remove();
-    $('.stats').insertAdjacentHTML('afterend',`<section id="rename"><button type="button" class="x" aria-label="Close">✕</button><h2>Change username and link</h2><form><input name="user" value="${esc(d.user)}" maxlength="20" required><p>Your old link will stop working.</p><button>Change username</button><p class="err" role="alert"></p></form></section>`);
+    app.insertAdjacentHTML('beforeend',`<dialog id="rename" aria-label="Change username"><button type="button" class="x" aria-label="Close">✕</button><h2>Change username and link</h2><form><input name="user" value="${esc(d.user)}" maxlength="20" required><p>Your old link will stop working.</p><button>Change username</button><p class="err" role="alert"></p></form></dialog>`);
+    $('#rename').showModal();$('#rename').onclose=e=>e.target.remove();
     $('#rename .x').onclick=()=>$('#rename').remove();
     on('#rename form','submit',async e=>{await api('rename',Object.fromEntries(new FormData(e.target)));edit()});
   }});
@@ -853,7 +881,7 @@ nav.dash strong::before{content:"";display:inline-block;width:30px;height:30px;m
 </style>
 <style>
 section button:hover,section a.link:hover,.row:hover{scale:1.01!important}
-#rename{position:relative}#rename .x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;padding:0;margin:0;background:#8883;color:var(--text)}
+#rename h2{padding-right:44px}#rename .x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;padding:0;margin:0;background:#8883;color:var(--text)}
 #head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #8883;padding:4px 52px 10px 0;margin-bottom:16px}#head h2,#head p{margin:0}#head p,.sub2{opacity:.55;font-size:.9rem}
 #saved{border:1px solid #8884;border-radius:99px;padding:6px 16px;font-size:.85rem;opacity:.7;white-space:nowrap}
 section.bare{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0}
@@ -955,16 +983,18 @@ input[type=checkbox]:checked{background:#fff}input[type=checkbox]:checked::after
 [data-theme=paper] input[type=checkbox]{background:#fff}[data-theme=paper] input[type=checkbox]::after{background:#000}
 [data-theme=paper] input[type=checkbox]:checked{background:#000}[data-theme=paper] input[type=checkbox]:checked::after{background:#fff}
 body:has(#back) #mode{right:62px}
-.rank b.no{width:36px;font-size:1.2rem}.rank span{flex:1;min-width:0;overflow-wrap:anywhere}
+.rank b.no{width:36px;font-size:1.2rem}#ranks:has(#myrank){padding-bottom:84px}#myrank{position:fixed;left:50%;translate:-50% 0;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:12px;background:#48484a;color:#fff;z-index:6;box-shadow:0 6px 24px #000a}#myrank span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#myrank .ic{background:#fff}.rank span{flex:1;min-width:0;overflow-wrap:anywhere}
 </style>
 <script>
 async function topPage(){
   onhashchange=()=>route();app.className='';scrollTo(0,0);document.title='Top profiles | nex.gust by Nexero';
   look({theme:'midnight'});
-  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1 class="center">Top 10 profiles</h1><p class="center">Most views this month. Top 10 earn a badge.</p><div id="ranks">Loading…</div>`;
+  app.innerHTML=`<button id="back" aria-label="Back">${chev(LEFT)}</button><h1 class="center">Top 100 profiles</h1><p class="center">Most profile views of all time. Monthly badges still go to each month’s top 10.</p><div id="ranks">Loading…</div>`;
   $('#back').onclick=()=>{history.replaceState(null,'','/');route()};
-  try{const {top}=await api('top');
-    $('#ranks').innerHTML=top.map((e,i)=>`<a class="row rank" href="/${esc(e.user)}" target="_blank" rel="noopener"><b class="no">${i+1}</b><span><b>${esc(e.name)}</b><br><small>@${esc(e.user)}</small></span><span style="flex:none">${ic('eye')} ${+e.views}</span></a>`).join('')||'<section>No views yet.</section>';
+  try{const {top,you}=await api('top');
+    $('#ranks').innerHTML=top.map((e,i)=>`<a class="row rank" href="/${esc(e.user)}" target="_blank" rel="noopener"><b class="no">${i+1}</b><span><b>${esc(e.name)}</b><br><small>@${esc(e.user)}</small></span><span style="flex:none">${ic('eye')} ${+e.views}</span></a>`).join('')||'<section>No profiles yet.</section>';
+    // Your own row stays pinned to the bottom of the screen.
+    if(you)$('#ranks').insertAdjacentHTML('beforeend',`<div id="myrank"><b>${you.hidden?'–':'#'+you.place}</b><span>@${esc(you.user)}</span><span>${you.hidden?'Views hidden':ic('eye')+' '+(+you.views)}</span></div>`);
   }catch(e){$('#ranks').textContent=e.message}
 }
 const openTop=e=>{e.preventDefault();history.replaceState(null,'','/#top');topPage()};
@@ -978,7 +1008,7 @@ edit=async function(){
 const rankedAuth=auth;
 auth=function(){
   rankedAuth();
-  $('#open').closest('section').insertAdjacentHTML('afterend','<a class="link" href="/#top" id="toplink">See the top 10 profiles</a>');
+  $('#open').closest('section').insertAdjacentHTML('afterend','<a class="link" href="/#top" id="toplink">See the top 100 profiles</a>');
   $('#toplink').onclick=openTop;
 };
 const rankedRoute=route;
