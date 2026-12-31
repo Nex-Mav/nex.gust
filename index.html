@@ -1198,11 +1198,11 @@ adminPage=async function(){
 #secq.full{inset:0;width:auto;max-height:none;border-radius:0;background:var(--bg);display:grid;place-content:center}#secq.full form{width:min(420px,calc(100vw - 36px))}
 </style>
 <script>
-// Slanted segment bar: the filled end fades and dips towards the percentage.
+// Slanted segment bar: the filled end fades towards the percentage.
 const segBar=pct=>{const N=25,n=Math.round(pct*N/100),tail=pct<100?Math.min(8,Math.round(n/2)):0;
   return `<div class="pbar" role="progressbar" aria-label="Profile completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div>${Array.from({length:N},(_,i)=>{
     const k=Math.max(0,i-(n-tail)+1)/(tail||1),on=i<n;
-    return `<i style="opacity:${on?(1-.9*k).toFixed(2):.14};height:${on?Math.round(100-45*k):100}%"></i>`}).join('')}</div><b>${pct}%</b></div>`};
+    return `<i style="opacity:${on?(1-.9*k).toFixed(2):.14}"></i>`}).join('')}</div><b>${pct}%</b></div>`};
 const questionFields=q=>q.map((t,i)=>`<label>${esc(t)}<input name="a${i}" maxlength="60" autocomplete="off" required></label>`).join('');
 const answersOf=form=>[0,1].map(i=>form.elements['a'+i].value);
 const secEdit=edit;
