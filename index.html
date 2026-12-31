@@ -159,6 +159,7 @@ nav.dash #share{display:none}
 summary{list-style:none}summary::-webkit-details-marker{display:none}
 summary::before{content:"";margin-right:6px;rotate:180deg;transition:rotate .15s}details[open]>summary::before{rotate:-90deg}
 select{-webkit-appearance:none;appearance:none;padding-right:36px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.5l7 7 7-7'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:18px!important}
+#fp h2{padding-right:44px}#fp .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -465,7 +466,7 @@ function auth(){
   <button id="open">Already have an account? Sign In</button></section>
   <dialog id="dlg"><h2 class="center">Sign In</h2><a class="link social" href="/auth/github/start">${ic('github')}Continue with GitHub</a><p class="center">or use a username</p>
   <form id="login"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password" required><button>Sign In</button><p class="err" role="alert"></p></form>
-  <details><summary>Forgot your password?</summary><form id="forgot"><input name="user" placeholder="Username" required><input name="email" type="email" placeholder="Your recovery email" required><button>Email me a one-time password</button><p class="err" role="alert"></p></form></details><button id="close">Close</button></dialog>
+  <button type="button" id="lost">Forgot your password?</button><button id="close">Close</button></dialog>
   <p class="center">Scroll to learn more <i class="chv down" aria-hidden="true"></i></p>
   <div class="bento"><section>${ic('info-circle','about-icon')}<h2>What is nex.gust?</h2><p>A free profile page at your own address. Add your links, socials and tags, then share it with friends.</p></section>
   <section>${ic('palette','about-icon')}<h2>Make it yours</h2><p>Themes, wallpapers, snow and rain, a waving banner and your own music.</p></section>
@@ -473,10 +474,47 @@ function auth(){
   <section class="center">${ic('code','about-icon')}<h2>Who made it?</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p></section></div>
   <footer class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com" target="_blank" rel="noopener" aria-label="Email">${ic('letter')}</a></footer><p class="center"><small>Icons: Solar by 480 Design (CC BY 4.0) and Pixelarticons, via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a></small></p>`;
   if(location.protocol==='file:')$('#err').textContent='Open the deployed site, not this file.';
-  on('#forgot','submit',async e=>{await api('forgot',Object.fromEntries(new FormData(e.target)));alert('If those details match an account, a one-time password is on its way. Type it into the password box to sign in within 10 minutes.')});
+  $('#lost').onclick=recover;
   const enter=(form,path)=>on(form,'submit',async e=>{e.target.querySelector('.err').textContent='';const d=await api(path,Object.fromEntries(new FormData(e.target)));if(d.reset)return ask('Choose a new password','<p>You signed in with a one-time password. Set a new password to continue. It cannot be your old one.</p><input name="pass" type="password" placeholder="New password (8+ characters)" minlength="8" required>','reset',{token:d.reset});keep(d.token);history.replaceState(null,'','/');route()});
   enter('#signup','signup');enter('#login','login');
   $('#open').onclick=()=>$('#dlg').showModal();$('#close').onclick=()=>$('#dlg').close();
+}
+
+// Forgot password, one step at a time, in a popup over a blurred page.
+function recover(){
+  $('#dlg').close();$('#fp')?.remove();
+  app.insertAdjacentHTML('beforeend','<dialog id="fp" aria-label="Reset your password"><button type="button" class="x" aria-label="Close">✕</button><div></div></dialog>');
+  const box=$('#fp'),body=box.querySelector('div');box.showModal();box.onclose=()=>box.remove();box.querySelector('.x').onclick=()=>box.close();
+  let user='';
+  // Shows one step; its form reports errors inside the popup.
+  const step=(title,fields,button,go)=>{
+    body.innerHTML=`<h2>${title}</h2><form>${fields}${button?`<button>${button}</button>`:''}<p class="err" role="alert"></p></form>`;
+    body.querySelector('form').onsubmit=async e=>{e.preventDefault();const err=e.target.querySelector('.err');err.textContent='';
+      try{await go(Object.fromEntries(new FormData(e.target)),err)}catch(x){err.textContent=x.message}};
+    body.querySelector('input,button')?.focus();
+  };
+  const signUp=text=>{
+    step('No account found',`<p>${text}</p>`,'Sign up',async()=>{box.close();$('#signup [name=user]').focus();$('#signup').scrollIntoView({block:'center'})});
+  };
+  const newPassword=token=>step('Choose a new password','<p>It cannot be your old one.</p><input name="pass" type="password" placeholder="New password (8+ characters)" minlength="8" required><input name="again" type="password" placeholder="New password again" minlength="8" required>','Change password',async f=>{
+    if(f.pass!==f.again)throw Error('The two new passwords do not match.');
+    const d=await api('reset',{token,pass:f.pass});keep(d.token);box.close();history.replaceState(null,'','/');route()});
+  const byEmail=()=>step('Enter your email','<input name="email" type="email" placeholder="Email attached to your account" required>','Send code',async f=>{
+    try{await api('forgot',{user,email:f.email})}catch(x){if(x.message.startsWith('No account'))return signUp('That username and email do not match an account, so nothing was sent.');throw x}
+    step('Enter your code','<p>We emailed you a code. It lasts 10 minutes.</p><input name="code" placeholder="12-letter code" maxlength="12" autocomplete="one-time-code" required>','Continue',async g=>{
+      const d=await api('login',{user,pass:g.code.trim()});if(!d.reset)throw Error('That code is not right.');newPassword(d.reset)})});
+  const byQuestions=questions=>step('Security questions',questions.map((q,i)=>`<label>${esc(q)}<input name="a${i}" maxlength="60" autocomplete="off" required></label>`).join(''),'Check answers',async f=>{
+    const d=await api('recover',{user,answers:questions.map((_,i)=>f['a'+i])});newPassword(d.reset)});
+  step('Reset your password','<input name="user" placeholder="Username" autocomplete="username" required>','Next',async(f,err)=>{
+    user=f.user.trim().toLowerCase();
+    const d=await api('recover',{user});
+    if(!d.found)return signUp('There is no account with that username.');
+    if(d.social)throw Error('This account signs in with GitHub, so it has no password.');
+    if(!d.email&&!d.questions)throw Error('This account has no email or security questions, so it cannot be reset here.');
+    step('How do you want to reset it?',`${d.email?'<button type="button" id="byemail">Email me a one-time password</button>':''}${d.questions?'<button type="button" id="byq">Answer my security questions</button>':''}`);
+    if($('#byemail'))$('#byemail').onclick=byEmail;
+    if($('#byq'))$('#byq').onclick=()=>byQuestions(d.questions);
+  });
 }
 
 // Screens reached from a social sign-in or an emailed reset link.
