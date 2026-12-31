@@ -107,6 +107,17 @@ function limited(key, max) {
   return a.length > max;
 }
 const fail = (code, msg) => { throw { code, msg }; };
+// Security questions. Only salted hashes of the answers are kept.
+const QUESTIONS = ['What was your childhood nickname?', 'What was the name of your first teacher?'];
+const tidy = v => str(v, 60).toLowerCase().replace(/\s+/g, ' ');
+// Five tries an hour for each account, stored so a restart does not reset it.
+function checkAnswers(kv, n, u, answers) {
+  const now = Date.now(), tries = (kv.get('sqt:' + n) || []).filter(t => now - t < 36e5);
+  if (tries.length >= 5) fail(429, 'Too many tries. Wait an hour.');
+  if (!u?.sq || !Array.isArray(answers) || !u.sq.h.every((h, i) => hash(tidy(answers[i]), u.sq.salt) === h)) {
+    kv.put('sqt:' + n, [...tries, now]); fail(403, 'Those answers are not right.');
+  }
+}
 const shuffled = list => list.map(q => ({ q: q.q, img: q.img, options: q.tf ? ['True', 'False'] : [...q.a].sort(() => Math.random() - .5) }));
 const cleanQuiz = v => (Array.isArray(v) ? v : []).slice(0, 50)
   .map(q => ({ img: /^[0-9a-f]{32}$/.test(q.img) ? q.img : '', tf: !!q.tf, q: str(q.q, 150), a: [...new Set((Array.isArray(q.a) ? q.a : []).map(x => str(x, 80)).filter(Boolean))].slice(0, 5) }))
@@ -126,6 +137,20 @@ function api(kv, method, parts, b, token, ip) {
   // Images live under their own keys so no stored value gets too large.
   const load = n => { const u = kv.get('u:' + n); if (u) { u.page.avatar = kv.get('a:' + n) || ''; u.page.banner = kv.get('b:' + n) || ''; u.page.background = kv.get('g:' + n) || ''; } return u; };
   const store = (n, u) => kv.put('u:' + n, { ...u, page: { ...u.page, avatar: '', banner: '', background: '' } });
+
+  if (method === 'POST' && route === 'sq') {
+    const u = me && kv.get('u:' + me);
+    if (!u) fail(401, 'Log in first.');
+    if (b.action === 'save') {
+      if (!u.pw || u.sq) fail(400, 'Security questions cannot be changed here.');
+      const a = QUESTIONS.map((_, i) => tidy(b.answers?.[i]));
+      if (a.some(x => !x)) fail(400, 'Answer both questions.');
+      const salt = id(); kv.put('u:' + me, { ...u, sq: { salt, h: a.map(x => hash(x, salt)) } });
+      return { ok: true };
+    }
+    if (b.action === 'verify') { checkAnswers(kv, me, u, b.answers); return { ok: true }; }
+    return { need: !!u.pw && !u.sq, must: false, set: !!u.sq, questions: QUESTIONS };
+  }
 
   if (method === 'POST' && (route === 'signup' || route === 'login')) {
     if (limited('auth' + ip, 10)) fail(429, 'Too many tries. Wait a minute.');
@@ -347,10 +372,21 @@ export class Store extends DurableObject {
       u.mail = mailHash(b.email); kv.put('u:' + n, u);
       return { saved: !!u.mail };
     }
+    if (route === 'recover') {
+      const n = str(b.user, 20).toLowerCase(), u = kv.get('u:' + n);
+      if (b.answers) {
+        checkAnswers(kv, n, u, b.answers);
+        const r = id(); kv.put('r:' + digest(r), { n, exp: Date.now() + 6e5 });
+        return { reset: r };
+      }
+      return { found: !!u, social: !!u && !u.pw, email: !!u?.mail, questions: u?.pw && u.sq ? QUESTIONS : null };
+    }
     if (route === 'forgot') {
       if (!this.env.MAIL_URL || !this.env.MAIL_SECRET) fail(503, 'Password reset email is not set up yet.');
       const n = str(b.user, 20).toLowerCase(), u = kv.get('u:' + n), to = str(b.email, 200);
-      if (u?.pw && u.mail && u.mail === mailHash(to) && !limited('mail' + n, 2)) {
+      if (!u?.pw || !u.mail || u.mail !== mailHash(to)) fail(404, 'No account matches that username and email.');
+      if (limited('mail' + n, 2)) fail(429, 'A code was just sent. Wait a minute.');
+      {
         const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
         const code = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join(''), salt = id();
         kv.put('u:' + n, { ...u, otp: { salt, h: hash(code, salt), exp: Date.now() + 6e5 } });
@@ -511,7 +547,7 @@ export class Store extends DurableObject {
       if (parts[0] === 'help') return reply(200, this.help(req, JSON.parse(raw || '{}')));
       if (parts[0] === 'qimg') return this.picture(req, parts, raw, reply);
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
-      if (req.method === 'POST' && ['ticket', 'claim', 'rename', 'password', 'email', 'forgot', 'reset'].includes(parts[0]))
+      if (req.method === 'POST' && ['ticket', 'claim', 'rename', 'password', 'email', 'forgot', 'reset', 'recover'].includes(parts[0]))
         return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
       return reply(200, api(this.ctx.storage.kv, req.method, parts, { ...JSON.parse(raw || '{}'), ...(parts[0] === 'stat' && { cc: req.headers.get('CF-IPCountry') }) },
         req.headers.get('Authorization') || '', req.headers.get('CF-Connecting-IP') || 'local'));
