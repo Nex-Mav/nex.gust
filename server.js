@@ -171,6 +171,23 @@ function api(kv, method, parts, b, token, ip) {
     return { notes: mineNow, staff, sent: staff ? all : [] };
   }
 
+  // New Year's resolutions: private, and the words stay sealed until the chosen time.
+  if (method === 'POST' && route === 'resolutions') {
+    const u = me && kv.get('u:' + me);
+    if (!u) fail(401, 'Log in first.');
+    let list = u.resolutions || [];
+    if (b.action === 'add') {
+      const text = str(b.text, 1000), openAt = Number(b.openAt);
+      if (!text) fail(400, 'Write your resolution first.');
+      if (!(openAt > Date.now() && openAt < Date.now() + 10 * 366 * 864e5)) fail(400, 'Pick a time in the future.');
+      if (list.length >= 10) fail(400, 'You can keep up to 10. Delete one first.');
+      list = [...list, { id: id(), text, openAt, at: Date.now() }];
+    } else if (b.action === 'delete') list = list.filter(r => r.id !== b.id);
+    else if (b.action === 'seen') list = list.map(r => r.id === b.id && r.openAt <= Date.now() ? { ...r, seen: true } : r);
+    if (b.action) kv.put('u:' + me, { ...u, resolutions: list });
+    return { list: list.map(r => ({ id: r.id, at: r.at, openAt: r.openAt, seen: !!r.seen, open: r.openAt <= Date.now(), text: r.openAt <= Date.now() ? r.text : '' })) };
+  }
+
   if (method === 'POST' && route === 'sq') {
     const u = me && kv.get('u:' + me);
     if (!u) fail(401, 'Log in first.');
