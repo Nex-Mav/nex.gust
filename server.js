@@ -64,6 +64,13 @@ function monthTop(kv, month) {
     .filter(e => e.u && e.u.page.extra?.showViews !== false).sort((a, b) => b.views - a.views).slice(0, 10)
     .map(e => ({ user: e.user, name: e.u.page.name, views: e.views }));
 }
+// Everyone ranked by total profile views, zero included. Equal views: earlier signup first.
+function ranking(kv) {
+  return [...kv.list({ prefix: 'u:' })].filter(([, u]) => u.page.extra?.showViews !== false)
+    .map(([k, u]) => ({ user: k.slice(2), name: u.page.name, views: u.views || 0, joined: u.joined || 0 }))
+    .sort((a, b) => b.views - a.views || a.joined - b.joined || a.user.localeCompare(b.user))
+    .map(({ joined, ...e }, i) => ({ ...e, place: i + 1 }));
+}
 // Runs on the first visit of a new month and rewards last month's top 10.
 function award(kv) {
   const month = monthKey(1);
@@ -143,8 +150,12 @@ function api(kv, method, parts, b, token, ip) {
     return { token: t, user: n };
   }
 
-  // Top 10 by views. Pages that hide their view count are left out.
-  if (method === 'GET' && route === 'top') { award(kv); return { top: monthTop(kv, monthKey()) }; }
+  // Top 100 by views, plus the signed-in user's own place. Pages that hide their view count are left out.
+  if (method === 'GET' && route === 'top') {
+    award(kv);
+    const all = ranking(kv);
+    return { top: all.slice(0, 100), you: me ? all.find(e => e.user === me) || { user: me, hidden: true } : null };
+  }
   if (method === 'GET' && route === 'badges') { award(kv); return { role: roleOf(kv, name), badges: kv.get('badge:' + name) || [] }; }
 
   if (route === 'me') {
