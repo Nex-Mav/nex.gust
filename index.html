@@ -77,7 +77,7 @@ nav.dash strong{display:block;font-size:1.5rem;padding:0 14px 16px}nav.dash .sid
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
 .stat{background:var(--card);border:1px solid color-mix(in srgb,var(--text) 15%,transparent);border-radius:22px;padding:18px;overflow-wrap:anywhere}.stat div{display:flex;justify-content:space-between}.stat b{display:block;font-size:1.8rem;margin-top:12px}.stat small{opacity:.65}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
-progress{width:100%;height:18px;accent-color:var(--accent)}
+.pbar{display:flex;align-items:center;gap:14px;margin:14px 0}.pbar div{flex:1;display:flex;align-items:flex-end;gap:2.5px;height:42px;padding:0 8px;min-width:0}.pbar i{flex:1;height:100%;background:var(--text);transform:skewX(-20deg);transform-origin:center}.pbar b{font-size:1.5rem}
 .row{display:flex;gap:10px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:16px;background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text);text-decoration:none}.row.ok{background:color-mix(in srgb,var(--text) 18%,transparent)}
 .file{display:flex;gap:14px;align-items:center;padding:14px;margin:10px 0;border:1px dashed color-mix(in srgb,var(--text) 40%,transparent);border-radius:16px;cursor:pointer;position:relative}.file>.ic{width:2.2rem;height:2.2rem;flex:none}.file small{display:block;opacity:.65}.file input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:2px solid var(--accent)}
 .group{border-top:1px solid color-mix(in srgb,var(--text) 15%,transparent);margin-top:18px;padding-top:12px}
@@ -104,6 +104,13 @@ input[type=checkbox]:checked{background:#34c759}input[type=checkbox]:checked::af
 @media(max-width:1024px){.pane{display:block}}
 nav.dash .sub{display:none}nav.dash.drop .sub{display:flex}@media(min-width:1025px){nav.dash .sub{padding-left:44px;font-size:.9rem}}
 #mode{position:fixed;top:10px;right:10px;width:42px;height:42px;border-radius:50%;padding:0;z-index:7;font-size:1.3rem}
+/* Sharper, still rounded, corners on every button */
+button:not(#enter):not(#peek),.link,.social,.sign,.tile,.row,label.file,.card .file,.card .asset .file,.assets .asset .file,nav a,#chips a{border-radius:7px!important;corner-shape:round!important}
+#peek{border-radius:7px 0 0 7px!important}
+/* White Discord button, and share sits beside log out on wide screens */
+nav.dash .contact a[aria-label="Our Discord"]{background:#fff!important;color:#000!important;border-color:#fff}
+.contact a[aria-label="Our Discord"] [data-n=discord]{background:#000!important}
+@media(min-width:1025px){nav.dash #share{display:none}}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -410,7 +417,7 @@ function auth(){
   <button id="open">Already have an account? Sign In</button></section>
   <dialog id="dlg"><h2 class="center">Sign In</h2><a class="link social" href="/auth/github/start">${ic('github')}Continue with GitHub</a><p class="center">or use a username</p>
   <form id="login"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password" required><button>Sign In</button><p class="err" role="alert"></p></form>
-  <details><summary>Forgot your password?</summary><form id="forgot"><input name="user" placeholder="Username" required><input name="email" type="email" placeholder="Your recovery email" required><button>Email me a reset link</button><p class="err" role="alert"></p></form></details><button id="close">Close</button></dialog>
+  <details><summary>Forgot your password?</summary><form id="forgot"><input name="user" placeholder="Username" required><input name="email" type="email" placeholder="Your recovery email" required><button>Email me a one-time password</button><p class="err" role="alert"></p></form></details><button id="close">Close</button></dialog>
   <p class="center">Scroll to learn more ↓</p>
   <div class="bento"><section>${ic('info-circle','about-icon')}<h2>What is nex.gust?</h2><p>A free profile page at your own address. Add your links, socials and tags, then share it with friends.</p></section>
   <section>${ic('palette','about-icon')}<h2>Make it yours</h2><p>Themes, wallpapers, snow and rain, a waving banner and your own music.</p></section>
@@ -418,8 +425,8 @@ function auth(){
   <section class="center">${ic('code','about-icon')}<h2>Who made it?</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p></section></div>
   <footer class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com" target="_blank" rel="noopener" aria-label="Email">${ic('letter')}</a></footer><p class="center"><small>Icons: Solar by 480 Design (CC BY 4.0) and Pixelarticons, via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a></small></p>`;
   if(location.protocol==='file:')$('#err').textContent='Open the deployed site, not this file.';
-  on('#forgot','submit',async e=>{await api('forgot',Object.fromEntries(new FormData(e.target)));alert('If those details match an account, a reset link is on its way.')});
-  const enter=(form,path)=>on(form,'submit',async e=>{e.target.querySelector('.err').textContent='';const d=await api(path,Object.fromEntries(new FormData(e.target)));keep(d.token);history.replaceState(null,'','/');route()});
+  on('#forgot','submit',async e=>{await api('forgot',Object.fromEntries(new FormData(e.target)));alert('If those details match an account, a one-time password is on its way. Type it into the password box to sign in within 10 minutes.')});
+  const enter=(form,path)=>on(form,'submit',async e=>{e.target.querySelector('.err').textContent='';const d=await api(path,Object.fromEntries(new FormData(e.target)));if(d.reset)return ask('Choose a new password','<p>You signed in with a one-time password. Set a new password to continue. It cannot be your old one.</p><input name="pass" type="password" placeholder="New password (8+ characters)" minlength="8" required>','reset',{token:d.reset});keep(d.token);history.replaceState(null,'','/');route()});
   enter('#signup','signup');enter('#login','login');
   $('#open').onclick=()=>$('#dlg').showModal();$('#close').onclick=()=>$('#dlg').close();
 }
@@ -564,7 +571,7 @@ async function edit(){
   app.querySelector(':scope>h1').textContent='Dashboard';app.querySelector(':scope>p').remove();
   $('#preview').insertAdjacentHTML('beforebegin',`<div id="home" data-p="home"><h2>Account overview</h2><div class="stats">
     ${card('Username','pen',d.user,'Your page address')}${card('Profile views','eye',d.views||0,'All time')}${card('Messages','letter',d.inbox.length,'In your inbox')}${card('Quiz plays','gamepad',d.board.length+d.tries.length,'Friend test and vault')}</div>
-    <div class="cols"><section><h2>Profile completion</h2><progress max="100" value="${pct}"></progress><p>${pct}% completed</p>${done.map(t=>`<a class="row${t[1]?' ok':''}" href="#${t[2]}">${ic(t[1]?'check-circle':'add-circle')}${t[0]}</a>`).join('')}</section>
+    <div class="cols"><section><h2>Profile completion</h2>${segBar(pct)}${done.map(t=>`<a class="row${t[1]?' ok':''}" href="#${t[2]}">${ic(t[1]?'check-circle':'add-circle')}${t[0]}</a>`).join('')}</section>
     <section><h2>Manage your account</h2><a class="row" href="#profile">${ic('pen')}Change display name</a><a class="row" href="#look">${ic('palette')}Customize page</a><a class="row" href="#account">${ic('settings')}Account settings</a><a class="row" href="/${d.user}">${ic('square-top-down')}My page</a></section></div></div>`);
   app.insertAdjacentHTML('beforeend',`<nav class="dash"><strong>nex.gust</strong>${PAGES.map(t=>`<a href="#${t}">${ic(NAV[t][1])}${NAV[t][0]}</a>`).join('')}<a class="side" href="/${d.user}">${ic('square-top-down')}My page</a></nav>`);
   $('.dash').append($('#share'));
@@ -787,6 +794,10 @@ edit=async function(){
   app.insertAdjacentHTML('afterbegin','<header id="head"><div><h2></h2><p></p></div><span id="saved">✓ saved</span></header>');
   $('.dash').insertAdjacentHTML('beforeend',`<div class="chip">${d.page.avatar?`<img alt="" src="${esc(d.page.avatar)}">`:ic('user')}<span><b>${esc(d.page.name)}</b><small>@${esc(d.user)}</small></span><button type="button" id="leave" aria-label="Log out" title="Log out">${ic('logout')}</button></div>`);
   $('#leave').onclick=()=>$('#out').click();
+  const sb=document.createElement('button'),icon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L7 8m5-5 5 5M5 13v7h14v-7"/></svg>';
+  sb.type='button';sb.id='share2';sb.title='Share my profile';sb.setAttribute('aria-label',sb.title);sb.innerHTML=icon;$('#leave').before(sb);
+  sb.onclick=async()=>{const text=`${d.page.name} made a website for their profile! ${location.origin}/${d.user}`;
+    try{await navigator.clipboard.writeText(text);sb.textContent='✓';setTimeout(()=>sb.innerHTML=icon,1500)}catch{prompt('Copy this:',text)}};
   app.insertAdjacentHTML('beforeend',`<div id="live"><iframe title="Live preview of your page" src="/${d.user}?preview"></iframe></div>`);
   const touched=()=>setTimeout(()=>{if($('#saved'))$('#saved').textContent=$('#unsaved')?'● unsaved':'✓ saved'});
   f.addEventListener('input',touched);f.addEventListener('change',touched);f.addEventListener('click',touched);
@@ -1181,6 +1192,11 @@ adminPage=async function(){
 #secq.full{inset:0;width:auto;max-height:none;border-radius:0;background:var(--bg);display:grid;place-content:center}#secq.full form{width:min(420px,calc(100vw - 36px))}
 </style>
 <script>
+// Slanted segment bar: the filled end fades and dips towards the percentage.
+const segBar=pct=>{const N=25,n=Math.round(pct*N/100),tail=pct<100?Math.min(8,Math.round(n/2)):0;
+  return `<div class="pbar" role="progressbar" aria-label="Profile completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div>${Array.from({length:N},(_,i)=>{
+    const k=Math.max(0,i-(n-tail)+1)/(tail||1),on=i<n;
+    return `<i style="opacity:${on?(1-.9*k).toFixed(2):.14};height:${on?Math.round(100-45*k):100}%"></i>`}).join('')}</div><b>${pct}%</b></div>`};
 const questionFields=q=>q.map((t,i)=>`<label>${esc(t)}<input name="a${i}" maxlength="60" autocomplete="off" required></label>`).join('');
 const answersOf=form=>[0,1].map(i=>form.elements['a'+i].value);
 const secEdit=edit;
