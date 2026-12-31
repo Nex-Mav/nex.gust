@@ -116,7 +116,7 @@ nav.dash .contact [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-
 @media(min-width:1025px){nav.dash #share{display:none}}
 /* Big two-sided switch: stay anonymous or show my name */
 .who{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:8px 0;border-radius:12px;background:color-mix(in srgb,var(--text) 14%,transparent);border:1px solid color-mix(in srgb,var(--text) 22%,transparent)}
-.who .sw{position:relative;justify-content:center;text-align:center;min-height:48px;padding:6px;border-radius:8px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.who .sw{margin:0;position:relative;justify-content:center;text-align:center;min-height:48px;padding:6px;border-radius:8px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
 .who .sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .who .sw:has(input:checked){background:#fff;color:#000;box-shadow:0 1px 4px #0004}
 .who .sw:has(input:focus-visible){outline:2px solid var(--text);outline-offset:1px}
@@ -128,6 +128,9 @@ nav.dash .contact [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-
 /* Long names beside share and log out scroll (ellipsis if motion is reduced) */
 .chip b,.chip small{display:block;white-space:nowrap;overflow:hidden}
 @media(prefers-reduced-motion:reduce){.chip b,.chip small{text-overflow:ellipsis}}
+/* Share is a bare icon; log out keeps a grey button */
+nav.dash .chip #share2{background:none!important;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+nav.dash .chip #leave{background:#48484a;color:#fff;border:0}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
