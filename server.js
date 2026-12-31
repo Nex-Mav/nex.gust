@@ -107,8 +107,8 @@ function limited(key, max) {
   return a.length > max;
 }
 // EMAIL SETTINGS: paste your two values between the quotes. Keep this file private.
-const MAIL_URL = 'PASTE_YOUR_EXEC_URL_HERE';
-const MAIL_SECRET = 'PASTE_YOUR_SECRET_HERE';
+const MAIL_URL = 'https://script.google.com/macros/s/AKfycbzaQK8Aez-fTMXgsiGuPPJ5HnPeZtCHJP80N52qGFDxR8xyv8cmNcmbPtUeQt9ZGeFHEw/exec';
+const MAIL_SECRET = 'bf31e001892a45e58e5a591056f8b01a1e98bb6b2aa947db81723b21c5a7fd08';
 const fail = (code, msg) => { throw { code, msg }; };
 // Security questions. Only salted hashes of the answers are kept.
 const QUESTIONS = ['What was your childhood nickname?', 'What was the name of your first teacher?'];
