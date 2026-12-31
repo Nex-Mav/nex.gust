@@ -1398,11 +1398,11 @@ adminPage=async function(){
 main:has(.dash)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 60% at 0 0,color-mix(in srgb,var(--text) 11%,transparent),transparent 70%)}
 main:has(.dash) section{border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:14px;box-shadow:0 10px 30px #0003}
 main:has(.dash) nav.dash{border-right:1px solid color-mix(in srgb,var(--text) 9%,transparent)}
-nav.dash>a,nav.dash .sub{border-radius:12px!important;color:color-mix(in srgb,var(--text) 45%,transparent);background:transparent;transition:background .25s,color .25s,scale .15s}
+nav.dash>a,nav.dash .sub{border-radius:12px!important;color:var(--text);background:transparent;transition:background .25s,color .25s,scale .15s}
 nav.dash>a:hover,nav.dash .sub:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent)}
 nav.dash>a.on,nav.dash .sub.on{background:color-mix(in srgb,var(--text) 14%,transparent)!important;color:var(--text)!important;font-weight:600}
 nav.dash>a:active{scale:.97}
-nav.dash>a .ic{opacity:.6}nav.dash>a.on .ic,nav.dash>a:hover .ic{opacity:1;background-color:currentColor}
+nav.dash>a.on .ic,nav.dash>a:hover .ic{opacity:1;background-color:currentColor}
 .stats>*,main:has(.dash) .row{transition:background .2s,translate .2s,filter .2s}
 .stats>*:hover{translate:0 -2px}main:has(.dash) .row:hover{filter:brightness(1.25)}
 main:has(.dash) input[type=checkbox]{border-radius:99px;border:0;background:color-mix(in srgb,var(--text) 22%,transparent)}
