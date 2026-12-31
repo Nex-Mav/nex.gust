@@ -125,6 +125,9 @@ nav.dash .contact [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-
 .icons.match a{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:7px;background:#48484a}
 .icons.match .ic{width:22px;height:22px;background:#fff!important}
 .icons.match [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-icons@14.0.0/icons/discord.svg')!important}
+/* Long names beside share and log out scroll (ellipsis if motion is reduced) */
+.chip b,.chip small{display:block;white-space:nowrap;overflow:hidden}
+@media(prefers-reduced-motion:reduce){.chip b,.chip small{text-overflow:ellipsis}}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -808,6 +811,16 @@ edit=async function(){
   app.insertAdjacentHTML('afterbegin','<header id="head"><div><h2></h2><p></p></div><span id="saved">✓ saved</span></header>');
   $('.dash').insertAdjacentHTML('beforeend',`<div class="chip">${d.page.avatar?`<img alt="" src="${esc(d.page.avatar)}">`:ic('user')}<span><b>${esc(d.page.name)}</b><small>@${esc(d.user)}</small></span><button type="button" id="leave" aria-label="Log out" title="Log out">${ic('logout')}</button></div>`);
   $('#leave').onclick=()=>$('#out').click();
+  // A name too long for the space beside the buttons scrolls side to side, resting at each end.
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    const lines=[...document.querySelectorAll('.chip b,.chip small')],start=performance.now();
+    const tick=now=>{if(!lines[0]?.isConnected)return;
+      for(const el of lines){const max=el.scrollWidth-el.clientWidth;if(max<=0)continue;
+        const rest=1200,move=max*35,t=(now-start)%(2*(rest+move)),half=t%(rest+move),f=Math.max(0,half-rest)/move;
+        el.scrollLeft=max*(t<rest+move?f:1-f)}
+      requestAnimationFrame(tick)};
+    requestAnimationFrame(tick);
+  }
   const sb=document.createElement('button'),icon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L7 8m5-5 5 5M5 13v7h14v-7"/></svg>';
   sb.type='button';sb.id='share2';sb.title='Share my profile';sb.setAttribute('aria-label',sb.title);sb.innerHTML=icon;$('#leave').before(sb);
   sb.onclick=async()=>{const text=`${d.page.name} made a website for their profile! ${location.origin}/${d.user}`;
