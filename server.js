@@ -138,6 +138,39 @@ function api(kv, method, parts, b, token, ip) {
   const load = n => { const u = kv.get('u:' + n); if (u) { u.page.avatar = kv.get('a:' + n) || ''; u.page.banner = kv.get('b:' + n) || ''; u.page.background = kv.get('g:' + n) || ''; } return u; };
   const store = (n, u) => kv.put('u:' + n, { ...u, page: { ...u.page, avatar: '', banner: '', background: '' } });
 
+  // Notifications: announcements for everyone, plus personal notes. Dismissals are kept per user.
+  if (method === 'POST' && route === 'notes') {
+    const u = me && kv.get('u:' + me);
+    if (!u) fail(401, 'Log in first.');
+    const all = kv.get('ann') || [], staff = isOwner(kv, me);
+    if (b.action === 'post') {
+      if (!staff) fail(403, 'Co-owners and above only.');
+      const title = str(b.title, 80), text = str(b.text, 1000), img = image(b.img);
+      if (!title || !text) fail(400, 'Add a title and a description.');
+      if (b.img && (!img || img.length > 4e5)) fail(400, 'That image could not be used.');
+      const a = { id: id(), title, text, img: !!img, at: Date.now() };
+      if (img) kv.put('anni:' + a.id, img);
+      const list = [a, ...all];
+      for (const old of list.splice(30)) kv.delete('anni:' + old.id);
+      kv.put('ann', list);
+      return { ok: true };
+    }
+    if (b.action === 'delete') {
+      if (!staff) fail(403, 'Co-owners and above only.');
+      kv.put('ann', all.filter(a => a.id !== b.id)); kv.delete('anni:' + b.id);
+      return { ok: true };
+    }
+    if (b.action === 'image') return { img: all.some(a => a.id === b.id) ? kv.get('anni:' + b.id) || '' : '' };
+    const gone = new Set(u.gone || []);
+    const mineNow = [...(u.notes || []), ...all].filter(n => !gone.has(n.id)).sort((x, y) => y.at - x.at);
+    if (b.action === 'dismiss' || b.action === 'clear') {
+      const ids = b.action === 'clear' ? mineNow.map(n => n.id) : [str(b.id, 40)];
+      kv.put('u:' + me, { ...u, notes: (u.notes || []).filter(n => !ids.includes(n.id)), gone: [...gone, ...ids].slice(-200) });
+      return { ok: true };
+    }
+    return { notes: mineNow, staff, sent: staff ? all : [] };
+  }
+
   if (method === 'POST' && route === 'sq') {
     const u = me && kv.get('u:' + me);
     if (!u) fail(401, 'Log in first.');
@@ -401,7 +434,8 @@ export class Store extends DurableObject {
     const u = kv.get('u:' + r.n), salt = id();
     if (hash(p, u.salt) === u.pw) fail(400, 'Your new password cannot be your old password.');
     if (r.otp && hash(p, r.otp.salt) === r.otp.h) fail(400, 'Your new password cannot be the emailed code.');
-    kv.put('u:' + r.n, { ...u, salt, pw: hash(p, salt), otp: undefined }); kv.delete(k);
+    const notes = r.otp ? [{ id: id(), title: 'Check your password', text: 'A one-time password was used to sign in and set a new password. If that was not you, reset your password again now.', at: Date.now(), account: true }, ...(u.notes || [])].slice(0, 10) : u.notes;
+    kv.put('u:' + r.n, { ...u, salt, pw: hash(p, salt), otp: undefined, notes }); kv.delete(k);
     for (const [key, n] of [...kv.list({ prefix: 's:' })]) if (n === r.n) kv.delete(key);
     return session(r.n);
   }
