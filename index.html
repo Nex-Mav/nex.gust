@@ -1452,7 +1452,6 @@ edit=async function(){
     try{draw((await api('resolutions',{action:'delete',id:b.dataset.id})).list)}catch(x){alert(x.message)}};
   load();
 };
-route();
 </script>
 <style>
 /* Every Discord icon: smooth and white (dark on the white theme so it stays visible) */
@@ -1501,5 +1500,63 @@ input[type=date],input[type=datetime-local]{cursor:pointer}
   document.addEventListener('click',e=>{const i=e.target.closest(FIELDS);if(i){e.preventDefault();pick(i)}},true);
   document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches(FIELDS)){e.preventDefault();pick(e.target)}},true);
 }
+</script>
+<style>
+/* Visitor profile: full first screen, quiet icons, details along the bottom, slide-in messages */
+body:has(main.pf) #enter{background:#000c;cursor:pointer}
+main.pf #enter section{background:none;border:0;box-shadow:none;backdrop-filter:none}
+main.pf #enter h2,main.pf #enter label{display:none}
+main.pf #enter #go{background:none!important;border:0;box-shadow:none;font:1.1rem ui-monospace,monospace;animation:pulse 2s ease-in-out infinite}
+main.pf .hero{min-height:calc(100svh - 32px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0}
+main.pf .hero .av{border-radius:50%;box-shadow:0 0 30px color-mix(in srgb,var(--text) 35%,transparent)}
+main.pf .hero .socials{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:10px}
+main.pf .hero .socials a{color:var(--text);text-decoration:none;transition:translate .2s,filter .2s}
+main.pf .hero .socials a:hover{translate:0 -3px;filter:drop-shadow(0 0 6px var(--text))}
+main.pf .hero .socials .ic{width:26px;height:26px;background:var(--text)!important}
+@media(min-width:700px){main.pf.lay-side .hero{display:grid;align-content:center}main.pf.lay-side .hero .socials{justify-content:flex-start}}
+main.pf #meta{right:76px;background:none;text-shadow:0 1px 4px var(--bg)}
+main.pf #made{bottom:72px}
+#gbtn,#mute{position:fixed;z-index:4;width:44px;height:44px;margin:0;padding:0;display:flex;align-items:center;justify-content:center}
+#gbtn{right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+#mute{left:12px;top:calc(12px + env(safe-area-inset-top,0px))}
+#mute[aria-pressed=true]{opacity:.5}
+#drawer{margin:0 0 0 auto;width:min(380px,100vw);height:100dvh;max-height:100dvh;max-width:100vw;box-sizing:border-box;border:0;border-radius:18px 0 0 18px;padding:56px 14px 14px;overflow-y:auto;background:var(--bg);color:var(--text)}
+#drawer[open]{animation:slidein .3s ease}
+#drawer::backdrop{background:#0006}
+#drawer .pane{display:block}#drawer .who .sw{font-size:.85rem}
+#drawer>.x{position:absolute;top:10px;right:10px;width:36px;height:36px;margin:0;padding:0}
+@keyframes slidein{from{translate:100% 0}}
+@keyframes pulse{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){#drawer[open],main.pf #enter #go{animation:none}}
+@media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){main.pf .pane[data-tab=profile]>:not(.hero),main.pf .pane[data-tab=quiz] section{animation:focusin linear backwards!important;animation-timeline:view()!important;animation-range:entry 0% entry 60%!important}}}
+</style>
+<script>
+{
+  const pfVisit=visit;
+  visit=async function(name){
+    app.classList.remove('pf');
+    await pfVisit(name);
+    if(location.search==='?preview'||!$('.hero'))return;
+    app.classList.add('pf');
+    const enter=$('#enter'),go=$('#go');
+    if(go){go.textContent='click to enter...';
+      // The whole screen enters, not only the words.
+      enter.onclick=e=>{if(!e.target.closest('button'))go.click()};
+      go.addEventListener('click',()=>{if(!audio||!app.classList.contains('pf')||$('#mute'))return;
+        app.insertAdjacentHTML('beforeend','<button type="button" id="mute" aria-label="Mute music" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>');
+        $('#mute').onclick=e=>{audio.muted=!audio.muted;e.currentTarget.setAttribute('aria-pressed',audio.muted)};
+      });
+    }
+    const messages=$('.pane[data-tab=messages]');
+    if(messages&&messages.querySelector('form')){
+      app.insertAdjacentHTML('beforeend','<button type="button" id="gbtn" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5A8 8 0 1 1 21 12z"/></svg></button><dialog id="drawer" aria-label="Messages"><button type="button" class="x" aria-label="Close">✕</button></dialog>');
+      const d=$('#drawer');d.append(messages);
+      $('#gbtn').onclick=()=>d.showModal();
+      d.querySelector('.x').onclick=()=>d.close();
+      d.onclick=e=>{if(e.target===d&&e.offsetX<0)d.close()};
+    }
+  };
+}
+route();
 </script>
 </body></html>
