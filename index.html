@@ -120,6 +120,11 @@ nav.dash .contact [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-
 .who .sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .who .sw:has(input:checked){background:#fff;color:#000;box-shadow:0 1px 4px #0004}
 .who .sw:has(input:focus-visible){outline:2px solid var(--text);outline-offset:1px}
+/* Credits: same Discord and email buttons as the sidebar */
+.icons.match{display:flex;gap:10px;justify-content:center}
+.icons.match a{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:7px;background:#48484a}
+.icons.match .ic{width:22px;height:22px;background:#fff!important}
+.icons.match [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-icons@14.0.0/icons/discord.svg')!important}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -725,7 +730,7 @@ edit=async function(){
   }});
   const peek=$('#peek'),toggle=peek.onclick;peek.innerHTML=chev(LEFT);
   peek.onclick=()=>{toggle();peek.innerHTML=chev(LEFT)};
-  app.insertAdjacentHTML('beforeend',`<section class="center" data-p="account"><h2>Credits</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p><div class="icons"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com" target="_blank" rel="noopener" aria-label="Email">${ic('letter')}</a></div><p><small>Icons: Solar by 480 Design (CC BY 4.0), Pixelarticons via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a>, and Simple Icons.</small></p></section>`);
+  app.insertAdjacentHTML('beforeend',`<section class="center" data-p="account"><h2>Credits</h2><p>Developed and made by <b>nex.mav</b> from Nexero.</p><p>Helped out by <b>dumpling</b>.</p><div class="icons match"><a href="https://discord.gg/BFfGcduSEA" target="_blank" rel="noopener" aria-label="Discord">${ic('discord')}</a><a href="https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com" target="_blank" rel="noopener" aria-label="Email">${ic('letter')}</a></div><p><small>Icons: Solar by 480 Design (CC BY 4.0), Pixelarticons via <a href="https://icons.d2studio.dev" target="_blank" rel="noopener">icons-d2</a>, and Simple Icons.</small></p></section>`);
   show();
 };
 
