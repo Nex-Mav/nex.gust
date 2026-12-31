@@ -129,7 +129,16 @@ function api(kv, method, parts, b, token, ip) {
       if (p.length < 8) fail(400, 'Password needs 8+ characters.');
       const salt = id();
       store(n, fresh(n, { salt, pw: hash(p, salt), mail: mailHash(b.email) }));
-    } else { const u = kv.get('u:' + n); if (!u || hash(p, u.salt) !== u.pw) fail(401, 'Wrong username or password.'); }
+    } else {
+      const u = kv.get('u:' + n);
+      // An emailed one-time password gives no session, only the right to set a new password. It works once.
+      if (u?.otp && u.otp.exp > Date.now() && hash(p, u.otp.salt) === u.otp.h) {
+        const r = id(); kv.put('r:' + digest(r), { n, exp: Date.now() + 6e5, otp: u.otp });
+        kv.put('u:' + n, { ...u, otp: undefined });
+        return { reset: r };
+      }
+      if (!u || hash(p, u.salt) !== u.pw) fail(401, 'Wrong username or password.');
+    }
     const t = id(); kv.put('s:' + t, n);
     return { token: t, user: n };
   }
@@ -314,7 +323,7 @@ export class Store extends DurableObject {
       const p = String(b.pass || ''), salt = id();
       if (p.length < 8) fail(400, 'The new password needs 8+ characters.');
       if (p !== b.again) fail(400, 'The two new passwords do not match.');
-      kv.put('u:' + n, { ...u, salt, pw: hash(p, salt) });
+      kv.put('u:' + n, { ...u, salt, pw: hash(p, salt), otp: undefined });
       // Sign out every device, including this one.
       for (const [key, who] of [...kv.list({ prefix: 's:' })]) if (who === n) kv.delete(key);
       return { ok: true };
@@ -328,14 +337,14 @@ export class Store extends DurableObject {
       return { saved: !!u.mail };
     }
     if (route === 'forgot') {
-      if (!this.env.RESEND_KEY || !this.env.MAIL_FROM) fail(503, 'Password reset email is not set up yet.');
+      if (!this.env.MAIL_URL || !this.env.MAIL_SECRET) fail(503, 'Password reset email is not set up yet.');
       const n = str(b.user, 20).toLowerCase(), u = kv.get('u:' + n), to = str(b.email, 200);
       if (u?.pw && u.mail && u.mail === mailHash(to) && !limited('mail' + n, 2)) {
-        const r = id(); kv.put('r:' + digest(r), { n, exp: Date.now() + 18e5 });
-        this.ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST',
-          headers: { Authorization: 'Bearer ' + this.env.RESEND_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: this.env.MAIL_FROM, to, subject: 'Reset your nex.gust password', text: `Reset it within 30 minutes: ${url.origin}/#reset=${r}\nIf you did not ask for this, ignore this email.` }) })
-          .then(async res => { if (!res.ok) console.error(await res.text()); }));
+        const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
+        const code = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join(''), salt = id();
+        kv.put('u:' + n, { ...u, otp: { salt, h: hash(code, salt), exp: Date.now() + 6e5 } });
+        this.ctx.waitUntil(fetch(this.env.MAIL_URL, { method: 'POST', body: JSON.stringify({ secret: this.env.MAIL_SECRET, to, code }) })
+          .then(async res => { const t = await res.text(); if (t !== 'ok') console.error('Mail script:', res.status, t.slice(0, 300)); }));
       }
       return { ok: true };
     }
@@ -343,7 +352,9 @@ export class Store extends DurableObject {
     if (!r || r.exp < Date.now()) fail(400, 'That reset link has expired.');
     if (p.length < 8) fail(400, 'Password needs 8+ characters.');
     const u = kv.get('u:' + r.n), salt = id();
-    kv.put('u:' + r.n, { ...u, salt, pw: hash(p, salt) }); kv.delete(k);
+    if (hash(p, u.salt) === u.pw) fail(400, 'Your new password cannot be your old password.');
+    if (r.otp && hash(p, r.otp.salt) === r.otp.h) fail(400, 'Your new password cannot be the emailed code.');
+    kv.put('u:' + r.n, { ...u, salt, pw: hash(p, salt), otp: undefined }); kv.delete(k);
     for (const [key, n] of [...kv.list({ prefix: 's:' })]) if (n === r.n) kv.delete(key);
     return session(r.n);
   }
