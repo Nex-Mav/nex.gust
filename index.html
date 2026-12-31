@@ -1454,4 +1454,52 @@ edit=async function(){
 };
 route();
 </script>
+<style>
+/* Every Discord icon: smooth and white (dark on the white theme so it stays visible) */
+[data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-icons@14.0.0/icons/discord.svg')!important;background:#fff!important}
+[data-theme=paper] [data-n=discord]{background:var(--text)!important}
+nav.dash .contact [data-n=discord],.icons.match [data-n=discord]{background:#fff!important}
+/* Scrolling wheel date picker */
+input[type=date],input[type=datetime-local]{cursor:pointer}
+#dpick{width:min(380px,calc(100vw - 24px));box-sizing:border-box;border:0;border-radius:16px;padding:16px;background:var(--card);color:var(--text)}
+#dpick::backdrop{background:#0008;backdrop-filter:blur(8px)}
+.wheels{position:relative;display:flex;gap:4px;margin:12px 0}
+.wheels::before{content:"";position:absolute;left:0;right:0;top:80px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--text) 14%,transparent);pointer-events:none}
+.wheels div{flex:1;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:80px 0;box-sizing:border-box;text-align:center;-webkit-mask:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.wheels p{height:40px;line-height:40px;margin:0;scroll-snap-align:center;cursor:pointer}
+.wbtns{display:flex;gap:8px}.wbtns button{flex:1;margin:0}
+</style>
+<script>
+{
+  const FIELDS='input[type=date],input[type=datetime-local]',pad=n=>String(n).padStart(2,'0');
+  const pick=input=>{
+    const timed=input.type==='datetime-local',now=new Date();
+    let v=input.value?new Date(timed?input.value:input.value+'T00:00'):now;
+    const y0=Math.min(now.getFullYear()-1,v.getFullYear()),y1=Math.max(now.getFullYear()+10,v.getFullYear());
+    const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+    const cols=[['Day',range(1,31),v.getDate(),String],['Month',range(0,11),v.getMonth(),m=>new Date(2000,m,1).toLocaleString(undefined,{month:'short'})],['Year',range(y0,y1),v.getFullYear(),String]];
+    if(timed)cols.push(['Hour',range(0,23),v.getHours(),pad],['Minute',range(0,59),v.getMinutes(),pad]);
+    const d=document.createElement('dialog');d.id='dpick';d.setAttribute('aria-label','Choose a date');
+    d.innerHTML=`<div class="wheels">${cols.map(([name,list,,label])=>`<div tabindex="0" aria-label="${name}">${list.map(x=>`<p>${label(x)}</p>`).join('')}</div>`).join('')}</div><div class="wbtns"><button type="button" data-w="clear">Clear</button><button type="button" data-w="cancel">Cancel</button><button type="button" data-w="ok">Done</button></div>`;
+    document.body.append(d);d.showModal();d.onclose=()=>d.remove();
+    const wheels=[...d.querySelectorAll('.wheels div')];
+    wheels.forEach((w,i)=>{w.scrollTop=cols[i][1].indexOf(cols[i][2])*40;
+      w.onclick=e=>{if(e.target.tagName==='P')w.scrollTo({top:[...w.children].indexOf(e.target)*40,behavior:'smooth'})}});
+    d.onclick=e=>{const a=e.target.dataset.w;if(!a)return;
+      if(a!=='cancel'){
+        const [day,month,year,hour,minute]=wheels.map((w,i)=>cols[i][1][Math.max(0,Math.min(cols[i][1].length-1,Math.round(w.scrollTop/40)))]);
+        // 31 February and the like become the last day of that month.
+        const real=Math.min(day,new Date(year,month+1,0).getDate());
+        input.value=a==='clear'?'':`${year}-${pad(month+1)}-${pad(real)}${timed?`T${pad(hour)}:${pad(minute)}`:''}`;
+        input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      d.close();};
+  };
+  // readOnly stops phones opening their own picker.
+  const lock=()=>document.querySelectorAll(FIELDS).forEach(i=>i.readOnly=true);
+  new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});lock();
+  document.addEventListener('click',e=>{const i=e.target.closest(FIELDS);if(i){e.preventDefault();pick(i)}},true);
+  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches(FIELDS)){e.preventDefault();pick(e.target)}},true);
+}
+</script>
 </body></html>
