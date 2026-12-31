@@ -106,6 +106,9 @@ function limited(key, max) {
   a.push(now); hits.set(key, a);
   return a.length > max;
 }
+// EMAIL SETTINGS: paste your two values between the quotes. Keep this file private.
+const MAIL_URL = 'PASTE_YOUR_EXEC_URL_HERE';
+const MAIL_SECRET = 'PASTE_YOUR_SECRET_HERE';
 const fail = (code, msg) => { throw { code, msg }; };
 // Security questions. Only salted hashes of the answers are kept.
 const QUESTIONS = ['What was your childhood nickname?', 'What was the name of your first teacher?'];
@@ -432,7 +435,7 @@ export class Store extends DurableObject {
       return { found: !!u, social: !!u && !u.pw, email: !!u?.mail, questions: u?.pw && u.sq ? QUESTIONS : null };
     }
     if (route === 'forgot') {
-      if (!this.env.MAIL_URL || !this.env.MAIL_SECRET) fail(503, 'Password reset email is not set up yet.');
+      if (!(this.env.MAIL_URL || MAIL_URL).startsWith('https://') || (this.env.MAIL_SECRET || MAIL_SECRET).startsWith('PASTE')) fail(503, 'Password reset email is not set up yet.');
       const n = str(b.user, 20).toLowerCase(), u = kv.get('u:' + n), to = str(b.email, 200);
       if (!u?.pw || !u.mail || u.mail !== mailHash(to)) fail(404, 'No account matches that username and email.');
       if (limited('mail' + n, 2)) fail(429, 'A code was just sent. Wait a minute.');
@@ -440,7 +443,7 @@ export class Store extends DurableObject {
         const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
         const code = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join(''), salt = id();
         kv.put('u:' + n, { ...u, otp: { salt, h: hash(code, salt), exp: Date.now() + 6e5 } });
-        this.ctx.waitUntil(fetch(this.env.MAIL_URL, { method: 'POST', body: JSON.stringify({ secret: this.env.MAIL_SECRET, to, code }) })
+        this.ctx.waitUntil(fetch(this.env.MAIL_URL || MAIL_URL, { method: 'POST', body: JSON.stringify({ secret: this.env.MAIL_SECRET || MAIL_SECRET, to, code }) })
           .then(async res => { const t = await res.text(); if (t !== 'ok') console.error('Mail script:', res.status, t.slice(0, 300)); }));
       }
       return { ok: true };
