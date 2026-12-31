@@ -107,9 +107,12 @@ nav.dash .sub{display:none}nav.dash.drop .sub{display:flex}@media(min-width:1025
 /* Sharper, still rounded, corners on every button */
 button:not(#enter):not(#peek),.link,.social,.sign,.tile,.row,label.file,.card .file,.card .asset .file,.assets .asset .file,nav a,#chips a{border-radius:7px!important;corner-shape:round!important}
 #peek{border-radius:7px 0 0 7px!important}
-/* White Discord button, and share sits beside log out on wide screens */
-nav.dash .contact a[aria-label="Our Discord"]{background:#fff!important;color:#000!important;border-color:#fff}
-.contact a[aria-label="Our Discord"] [data-n=discord]{background:#000!important}
+/* My page, Discord and email: one row of matching grey buttons with white icons */
+nav.dash .contact{margin-top:auto;padding-top:8px}
+nav.dash .contact a{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;flex:none;background:#48484a!important;color:#fff!important;border:0}
+nav.dash .contact .ic{width:22px;height:22px;background:#fff!important}
+nav.dash .contact [data-n=discord]{--i:url('https://cdn.jsdelivr.net/npm/simple-icons@14.0.0/icons/discord.svg')!important}
+/* Share sits beside log out on wide screens */
 @media(min-width:1025px){nav.dash #share{display:none}}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
@@ -1132,6 +1135,9 @@ edit=async function(){
   nav.querySelector('a[href="#account"]').insertAdjacentHTML('beforebegin',`<a href="/#help" id="helplink">${ic('question-circle')}Help</a>`);
   $('#helplink').onclick=openHelp;
   (nav.querySelector('.chip')||nav.lastElementChild).insertAdjacentHTML('beforebegin',contacts());
+  // "My page" joins the Discord and email row as an icon button.
+  const mine=nav.querySelector('.side');
+  if(mine){mine.innerHTML=ic('square-top-down');mine.title='My page';mine.setAttribute('aria-label','My page');nav.querySelector('.contact').prepend(mine)}
 };
 const helpAuth=auth;
 auth=function(){helpAuth();app.insertAdjacentHTML('beforeend','<a class="link" href="/#help" id="helplink">Help and contact</a>');$('#helplink').onclick=openHelp};
