@@ -160,6 +160,10 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 summary::before{content:"";margin-right:6px;rotate:180deg;transition:rotate .15s}details[open]>summary::before{rotate:-90deg}
 select{-webkit-appearance:none;appearance:none;padding-right:36px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.5l7 7 7-7'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:18px!important}
 #fp h2{padding-right:44px}#fp .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
+/* Open dropdowns float over everything under their button */
+body .drop-own.open{z-index:50}
+body .drop-own.open>div{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:50}
+#app section:has(.drop-own.open),#app form:has(.drop-own.open),#app .group:has(.drop-own.open){position:relative;z-index:50!important;overflow:visible!important}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
