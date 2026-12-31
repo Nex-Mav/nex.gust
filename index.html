@@ -1332,6 +1332,66 @@ edit=async function(){
 };
 const secAuth=auth;
 auth=function(){document.getElementById('secq')?.remove();secAuth()};
+</script>
+<style>
+.badge{margin-left:auto;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#ff3b30;color:#fff;font:700 .7rem/20px system-ui;text-align:center;flex:none}
+nav.dash a[href="#inbox"] .ic,nav.dash .contact #bell{position:relative}
+nav.dash a[href="#inbox"] .badge{position:absolute;margin:0;left:25px;top:2px;min-width:16px;height:16px;padding:0 4px;font-size:.6rem;line-height:16px}nav.dash a[href="#inbox"] .ic{margin-right:12px}
+nav.dash a[href="#inbox"]{position:relative}
+nav.dash .contact #bell{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;flex:none;background:#48484a!important;color:#fff;border:0}
+#bell .badge{position:absolute;top:-6px;right:-6px;margin:0}
+nav.dash .chip #leave{background:none!important;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--text)}
+#notes h2,#note1 h2{padding-right:44px;overflow-wrap:anywhere}
+#notes .x,#note1 .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
+.nrow{display:flex;gap:8px;margin:8px 0}.nrow .open{flex:1;min-width:0;margin:0;text-align:left;overflow-wrap:anywhere}.nrow .rm{width:40px;flex:none;margin:0;padding:0}
+.nrow small{display:block;opacity:.65}#note1 img{width:100%;border-radius:12px}#note1 p{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script>
+const BELL='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg>';
+const badge=(el,n)=>{el.querySelector('.badge')?.remove();if(n)el.insertAdjacentHTML('beforeend',`<span class="badge">${n>99?'99+':n}</span>`)};
+const popup=(id,label,html)=>{$('#'+id)?.remove();app.insertAdjacentHTML('beforeend',`<dialog id="${id}" aria-label="${label}"><button type="button" class="x" aria-label="Close">✕</button>${html}</dialog>`);
+  const d=$('#'+id);d.showModal();d.onclose=()=>d.remove();d.querySelector('.x').onclick=()=>d.close();return d};
+const notedEdit=edit;
+edit=async function(){
+  await notedEdit();
+  const nav=$('.dash');if(!nav)return;
+  const inbox=nav.querySelector('a[href="#inbox"]');
+  api('me').then(d=>{if(inbox)badge(inbox,d.inbox.length)}).catch(()=>{});
+  const row=nav.querySelector('.contact');if(!row||$('#bell'))return;
+  row.insertAdjacentHTML('afterbegin',`<button type="button" id="bell" aria-label="Notifications" title="Notifications">${BELL}</button>`);
+  const mine=row.querySelector('.side');if(mine)mine.after($('#bell'));
+  let notes=[];
+  const load=async()=>{notes=(await api('notes',{})).notes;badge($('#bell'),notes.length)};
+  const full=async n=>{
+    const d=popup('note1','Notification',`<h2>${esc(n.title)}</h2><small>${new Date(n.at).toLocaleDateString()}</small><p>${esc(n.text)}</p>${n.account?'<button type="button" id="topw">Reset my password</button>':''}`);
+    if(n.account)$('#topw').onclick=()=>{d.close();$('#notes')?.close();location.hash='#account'};
+    if(n.img){const {img}=await api('notes',{action:'image',id:n.id});if(img){const i=new Image();i.src=img;i.alt='';d.querySelector('p').after(i)}}
+  };
+  const draw=()=>{
+    const d=$('#notes')||popup('notes','Notifications','<h2>Notifications</h2><div></div>');
+    d.querySelector('div').innerHTML=notes.length?'<button type="button" id="clearall">Clear all</button>'+notes.map((n,i)=>`<div class="nrow"><button type="button" class="open" data-i="${i}">${esc(n.title)}<small>${new Date(n.at).toLocaleDateString()}</small></button><button type="button" class="rm" data-i="${i}" aria-label="Dismiss ${esc(n.title)}">✕</button></div>`).join(''):'<p>No notifications.</p>';
+    d.querySelector('div').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+      try{
+        if(b.id==='clearall')await api('notes',{action:'clear'});
+        else if(b.classList.contains('rm'))await api('notes',{action:'dismiss',id:notes[b.dataset.i].id});
+        else return full(notes[b.dataset.i]);
+        await load();draw()}catch(x){alert(x.message)}};
+  };
+  $('#bell').onclick=async()=>{try{await load();draw()}catch(x){alert(x.message)}};
+  load().catch(()=>{});
+};
+const newsAdmin=adminPage;
+adminPage=async function(){
+  await newsAdmin();
+  let r;try{r=await api('notes',{})}catch{return}
+  if(!r.staff)return;
+  $('#news')?.remove();
+  $('#panel').insertAdjacentHTML('beforebegin',`<section id="news"><h2>New announcement</h2><form><input name="title" maxlength="80" placeholder="Title" aria-label="Title" required><textarea name="text" rows="4" maxlength="1000" placeholder="Description" aria-label="Description" required></textarea><label>Image (optional)<input type="file" class="pic" accept="image/*"></label><button>Post announcement</button><p class="err" role="alert"></p></form>${r.sent.map(a=>`<div class="nrow"><span style="flex:1">${esc(a.title)}</span><button type="button" class="rm" data-id="${a.id}" aria-label="Delete ${esc(a.title)}">✕</button></div>`).join('')}</section>`);
+  on('#news form','submit',async e=>{const f=e.target,btn=f.querySelector('button');btn.disabled=true;
+    try{await api('notes',{action:'post',title:f.elements.title.value,text:f.elements.text.value,img:await attached(f)});await adminPage()}finally{btn.disabled=false}});
+  $('#news').addEventListener('click',async e=>{const b=e.target.closest('[data-id]');if(!b||!confirm('Delete this announcement for everyone?'))return;
+    try{await api('notes',{action:'delete',id:b.dataset.id});await adminPage()}catch(x){alert(x.message)}});
+};
 route();
 </script>
 </body></html>
