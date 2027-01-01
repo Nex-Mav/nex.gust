@@ -129,6 +129,8 @@ const cleanQuiz = v => (Array.isArray(v) ? v : []).slice(0, 50)
   .filter(q => q.q && q.a.length > 1);
 const scores = list => (list || []).slice(0, 20).map(e => ({ who: e.who, score: e.score, total: e.total }));
 const sealed = u => u.opens > Date.now();
+// Emailed codes ignore capitals, spaces and dashes when typed back.
+const plainCode = v => String(v).replace(/[\s-]/g, '').toUpperCase();
 // Message filter. Filtered entries are kept, only hidden, so the owner can review them.
 const wordsIn = e => [e.from, e.who, e.text, ...(e.picks || [])].filter(Boolean).join(' ');
 function hidden(u, e) {
@@ -256,7 +258,7 @@ function api(kv, method, parts, b, token, ip) {
     } else {
       const u = kv.get('u:' + n);
       // An emailed one-time password gives no session, only the right to set a new password. It works once.
-      if (u?.otp && u.otp.exp > Date.now() && hash(p, u.otp.salt) === u.otp.h) {
+      if (u?.otp && u.otp.exp > Date.now() && hash(plainCode(p), u.otp.salt) === u.otp.h) {
         const r = id(); kv.put('r:' + digest(r), { n, exp: Date.now() + 6e5, otp: u.otp });
         kv.put('u:' + n, { ...u, otp: undefined });
         return { reset: r };
@@ -482,8 +484,8 @@ export class Store extends DurableObject {
       const to = str(b.email, 200);
       if (!u?.pw || !u.mail || u.mail !== mailHash(to)) fail(404, 'No account matches that username and email.');
       if (limited('mail' + n, 2)) fail(429, 'A code was just sent. Wait a minute.');
-      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
-      const code = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join('');
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, which look alike
+      const code = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join('').match(/.{4}/g).join('-');
       const salt = id();
       let res, answer;
       try {
@@ -501,7 +503,7 @@ export class Store extends DurableObject {
       // Read again: the account may have changed while the email was sending.
       const now = kv.get('u:' + n);
       if (!now || now.mail !== mailHash(to)) fail(404, 'No account matches that username and email.');
-      kv.put('u:' + n, { ...now, email: mailText(to), otp: { salt, h: hash(code, salt), exp: Date.now() + 600000 } });
+      kv.put('u:' + n, { ...now, email: mailText(to), otp: { salt, h: hash(plainCode(code), salt), exp: Date.now() + 600000 } });
       return { ok: true };
     }
     const k = 'r:' + digest(String(b.token || '')), r = kv.get(k), p = String(b.pass || '');
@@ -509,7 +511,7 @@ export class Store extends DurableObject {
     if (p.length < 8) fail(400, 'Password needs 8+ characters.');
     const u = kv.get('u:' + r.n), salt = id();
     if (hash(p, u.salt) === u.pw) fail(400, 'Your new password cannot be your old password.');
-    if (r.otp && hash(p, r.otp.salt) === r.otp.h) fail(400, 'Your new password cannot be the emailed code.');
+    if (r.otp && hash(plainCode(p), r.otp.salt) === r.otp.h) fail(400, 'Your new password cannot be the emailed code.');
     const notes = r.otp ? [{ id: id(), title: 'Check your password', text: 'A one-time password was used to sign in and set a new password. If that was not you, reset your password again now.', at: Date.now(), account: true }, ...(u.notes || [])].slice(0, 10) : u.notes;
     kv.put('u:' + r.n, { ...u, salt, pw: hash(p, salt), otp: undefined, notes }); kv.delete(k);
     for (const [key, n] of [...kv.list({ prefix: 's:' })]) if (n === r.n) kv.delete(key);
