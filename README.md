@@ -11,3 +11,4 @@ CREDITS: Nex.mav @ https://nex-mav.rehost.site / https://nex-gust.nexero.workers
 Dumpling @ https://nex-gust.nexero.workers.dev/dumpling.zxe
 
 DO NOT ATTEMPT TO HOST BY YOURSELF. CONTACT ONE OF OUR ADMINS FOR HELP HOSTING. 
+Use this website at https://nex-gust.nexero.workers.dev
