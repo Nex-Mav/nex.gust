@@ -702,7 +702,7 @@ async function edit(){
   $('#shade').onclick=()=>menu(false);
   dash.addEventListener('click',e=>{const a=e.target.closest('a,#leave');if(a&&a.getAttribute('href')!=='#look')menu(false)});
   app.onkeydown=e=>{if(e.key==='Escape')menu(false)};
-  $('#out').onclick=()=>{keep('');auth()};
+  $('#out').onclick=async()=>{await api('logout',{}).catch(()=>{});keep('');auth()};
 }
 
 const ERRORS={404:['Page not found','That page does not exist. Check the address.'],429:['Slow down','Too many requests. Wait a minute, then try again.'],500:['Something broke','The server had a problem. Try again soon.'],0:['No connection','Could not reach the server. Check your internet.']};
