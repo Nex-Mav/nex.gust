@@ -666,10 +666,29 @@ export class Store extends DurableObject {
         await this.screen(n);
         return reply(200, { ...api(kv, 'POST', parts, {}, auth, ''), aiReady: !!this.env.AI });
       }
+      // Visitors' words are checked before saving. Anything bad is thrown away, never stored.
+      const visitor = req.method === 'POST' && ['message', 'capsule', 'vault', 'quiz'].includes(parts[0]);
+      const name = visitor ? String(parts[1]).toLowerCase() : '';
+      const owner = visitor && kv.get('u:' + name), f = owner?.filter;
+      let before;
+      if (f?.on) {
+        if (limited('judge' + (req.headers.get('CF-Connecting-IP') || 'local'), 10)) return reply(429, { error: 'Slow down a little.' });
+        const b = JSON.parse(raw || '{}') || {};
+        const entry = { from: String(b.from || '').slice(0, 30), who: String(b.who || '').slice(0, 24), text: String(b.text || '').slice(0, 500),
+          picks: Array.isArray(b.answers) ? b.answers.slice(0, 50).map(x => String(x).slice(0, 80)) : [] };
+        const words = wordsIn(entry);
+        const bad = words && (f.mode === 'words' ? hidden(owner, entry) : this.env.AI ? await judge(this.env.AI, words) : false);
+        if (bad) return reply(422, { error: 'Your message was deleted because it broke this profile’s filter.' });
+        before = new Set(incoming(kv.get('u:' + name) || {}).map(e => e.id));
+      }
       const result = reply(200, api(this.ctx.storage.kv, req.method, parts, { ...JSON.parse(raw || '{}'), ...(parts[0] === 'stat' && { cc: req.headers.get('CF-IPCountry') }) },
         req.headers.get('Authorization') || '', req.headers.get('CF-Connecting-IP') || 'local'));
-      if (req.method === 'POST' && ['message', 'capsule', 'vault', 'quiz'].includes(parts[0]))
-        this.ctx.waitUntil(this.screen(String(parts[1]).toLowerCase()).catch(e => console.error(e)));
+      // Already passed the check, so it is not sent to the AI a second time.
+      if (before && f.mode === 'ai') {
+        const now = kv.get('u:' + name);
+        const passed = incoming(now).filter(e => !before.has(e.id)).map(e => [e.id, false]);
+        kv.put('u:' + name, { ...now, verdicts: { ...now.verdicts, ...Object.fromEntries(passed) } });
+      }
       return result;
     } catch (e) {
       if (!e.code) console.error(e);
