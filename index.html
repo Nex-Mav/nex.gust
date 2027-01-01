@@ -164,6 +164,23 @@ select{-webkit-appearance:none;appearance:none;padding-right:36px!important;back
 body .drop-own.open{z-index:50}
 body .drop-own.open>div{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:50}
 #app section:has(.drop-own.open),#app form:has(.drop-own.open),#app .group:has(.drop-own.open){position:relative;z-index:50!important;overflow:visible!important}
+/* Fits any window size */
+img,video,iframe,svg{max-width:100%}
+main,section,.row>span,.stats>*{min-width:0}
+h1,h2,h3,p,li,b,small{overflow-wrap:anywhere}
+#users .row{flex-wrap:wrap}#users .row>span{flex:1 1 180px}
+#users .mailcopy{display:block;width:auto;max-width:100%;margin:4px 0 0;padding:2px 0;background:none!important;border:0;color:inherit;font-size:.85rem;font-weight:400;text-decoration:underline;text-align:left;overflow-wrap:anywhere}
+#users .mailnone{display:block;opacity:.6}
+/* Phones only: touch screens that are narrow */
+@media(max-width:700px) and (pointer:coarse){
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}
+button,.link,.social,nav a{min-height:44px;touch-action:manipulation}
+dialog:not(#drawer):not(#qdrawer):not(#tour){max-width:calc(100vw - 20px);max-height:85dvh;overflow-y:auto}
+main{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+main.pf{padding-left:62px}
+.stats{grid-template-columns:1fr 1fr!important}
+}
 </style></head><body><div id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -466,7 +483,7 @@ async function visit(name){
 function auth(){
   look({theme:'midnight'});app.className='';document.title='nex.gust by Nexero';
   app.innerHTML=`<div class="logo" role="img" aria-label="nex.gust logo"></div><h1 class="center">nex.gust</h1><p class="center">One page for everything about you, made by Nexero.</p><section><h2 class="center">Create account</h2><a class="link social" href="/auth/github/start">${ic('github')}Continue with GitHub</a><p class="center">or use a username</p>
-  <form id="signup"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><input name="email" type="email" placeholder="Recovery email (optional)"><button>Create account</button><p id="err" class="err" role="alert"></p></form>
+  <form id="signup"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password (8+ characters)" required><input name="email" type="email" placeholder="Recovery email (optional, site owners can see it)"><button>Create account</button><p id="err" class="err" role="alert"></p></form>
   <button id="open">Already have an account? Sign In</button></section>
   <dialog id="dlg"><h2 class="center">Sign In</h2><a class="link social" href="/auth/github/start">${ic('github')}Continue with GitHub</a><p class="center">or use a username</p>
   <form id="login"><input name="user" placeholder="Username" required><input name="pass" type="password" placeholder="Password" required><button>Sign In</button><p class="err" role="alert"></p></form>
@@ -493,8 +510,10 @@ function recover(){
   // Shows one step; its form reports errors inside the popup.
   const step=(title,fields,button,go)=>{
     body.innerHTML=`<h2>${title}</h2><form>${fields}${button?`<button>${button}</button>`:''}<p class="err" role="alert"></p></form>`;
-    body.querySelector('form').onsubmit=async e=>{e.preventDefault();const err=e.target.querySelector('.err');err.textContent='';
-      try{await go(Object.fromEntries(new FormData(e.target)),err)}catch(x){err.textContent=x.message}};
+    body.querySelector('form').onsubmit=async e=>{e.preventDefault();const err=e.target.querySelector('.err'),data=Object.fromEntries(new FormData(e.target)),btn=e.submitter;err.textContent='';
+      // One request at a time: sending the email can take a few seconds.
+      if(btn)btn.disabled=true;
+      try{await go(data,err)}catch(x){err.textContent=x.message}finally{if(btn)btn.disabled=false}};
     body.querySelector('input,button')?.focus();
   };
   const signUp=text=>{
@@ -616,7 +635,7 @@ async function edit(){
     saved();
   });
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('me/'+b.dataset.del,null,'DELETE');edit()});
-  $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (private, empty removes it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
+  $('#out').insertAdjacentHTML('beforebegin','<section><h2>Account security</h2><form id="sec"><input name="email" type="email" placeholder="Recovery email (owners can see it)"><input name="pass" type="password" placeholder="Current password" required><button>Save recovery email</button></form></section>');
   $('#out').insertAdjacentHTML('beforebegin','<section data-p="account"><h2>Change password</h2><form id="pw"><input name="current" type="password" placeholder="Current password" required><input name="pass" type="password" placeholder="New password (8+ characters)" minlength="8" required><input name="again" type="password" placeholder="New password again" minlength="8" required><button>Change password</button><p class="err" role="alert"></p></form></section>');
   on('#pw','submit',async e=>{const o=e.target.querySelector('.err');o.textContent='';const b=Object.fromEntries(new FormData(e.target));if(b.pass!==b.again)return o.textContent='The two new passwords do not match.';await api('password',b);keep('');onhashchange=null;history.replaceState(null,'','/');auth();$('#err').textContent='Password changed. Sign in again with your new password.'});
   on('#sec','submit',async e=>{const r=await api('email',Object.fromEntries(new FormData(e.target)));e.target.reset();alert(r.saved?'Recovery email saved.':'Recovery email removed.')});
@@ -1076,11 +1095,13 @@ async function adminPage(){
   let users=[];
   const call=(action,user)=>api('admin',{action,user});
   const draw=()=>{const q=$('#find').value.trim().toLowerCase();
-    $('#users').innerHTML=users.filter(u=>u.user.includes(q)).map(u=>`<div class="row user${u.deleted?' off':''}"><span><b>#${+u.num} ${u.deleted?'@'+esc(u.user):`<a href="/${esc(u.user)}" target="_blank" rel="noopener">@${esc(u.user)}</a>`}</b><br><small>${u.joined?'Joined '+new Date(u.joined).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Join date not recorded'}${u.deleted?' · deleted':''}${u.social?' · GitHub sign-in':''}</small></span>${u.user==='nexero'?'':u.deleted?`<button data-a="recover" data-u="${esc(u.user)}">Recover</button>`:`${u.social?'':`<button data-a="password" data-u="${esc(u.user)}">Reset password</button>`}<button data-a="delete" data-u="${esc(u.user)}">Delete</button>`}</div>`).join('')||'<p>No users found.</p>'};
+    $('#users').innerHTML=users.filter(u=>u.user.includes(q)).map(u=>`<div class="row user${u.deleted?' off':''}"><span><b>#${+u.num} ${u.deleted?'@'+esc(u.user):`<a href="/${esc(u.user)}" target="_blank" rel="noopener">@${esc(u.user)}</a>`}</b><br><small>${u.joined?'Joined '+new Date(u.joined).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'Join date not recorded'}${u.deleted?' · deleted':''}${u.social?' · GitHub sign-in':''}</small>${u.email?`<button type="button" class="mailcopy" data-mail="${esc(u.email)}" title="Copy email address">${esc(u.email)}</button>`:u.hasEmail?'<small class="mailnone">Email saved before this update</small>':''}</span>${u.user==='nexero'?'':u.deleted?`<button data-a="recover" data-u="${esc(u.user)}">Recover</button>`:`${u.social?'':`<button data-a="password" data-u="${esc(u.user)}">Reset password</button>`}<button data-a="delete" data-u="${esc(u.user)}">Delete</button>`}</div>`).join('')||'<p>No users found.</p>'};
   const load=async()=>{users=(await call('list')).users;draw()};
   load().catch(e=>{$('#users').textContent=e.message});
   $('#find').oninput=draw;
-  $('#users').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const {a,u}=b.dataset;
+  $('#users').onclick=async e=>{const m=e.target.closest('[data-mail]');
+    if(m){const addr=m.dataset.mail;try{await navigator.clipboard.writeText(addr);m.textContent='Copied ✓';setTimeout(()=>m.textContent=addr,1500)}catch{prompt('Copy this:',addr)}return}
+    const b=e.target.closest('[data-a]');if(!b)return;const {a,u}=b.dataset;
     // Delete and reset need a second click.
     if(a!=='recover'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Click again to confirm';return}
     try{const r=await call(a,u);if(r.temp)prompt('Temporary password for @'+u+'. Send it privately and ask them to change it.',r.temp);await load()}catch(x){alert(x.message)}};
@@ -1692,6 +1713,7 @@ main.land #join{max-width:400px;width:100%;box-sizing:border-box;margin:50px aut
 #join #open{display:block;margin:14px auto 0}
 #join .picked{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
 @keyframes stepin{from{opacity:0;translate:24px 0}}
+@media(max-width:380px){.lnav{gap:0;padding:6px 6px 6px 10px}.lnav a,.lnav button{padding:8px 7px;font-size:.82rem}}
 </style>
 <script>
 {
