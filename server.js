@@ -12,7 +12,7 @@ const slug = (v, d) => /^[a-z0-9-]{1,24}$/.test(v) ? v : d;
 const extra = v => v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 20000 ? v : {};
 
 const digest = v => crypto.createHash('sha256').update(v).digest('hex');
-// Only a hash of the recovery email is kept.
+// A hash of the recovery email is used to match password resets.
 // The address is also kept readable so owners can see it on the Admin page.
 const mailText = v => mailHash(v) ? str(v, 200).toLowerCase() : '';
 const mailHash = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(v, 200)) ? digest(str(v, 200).toLowerCase()) : '';
@@ -668,6 +668,10 @@ export class Store extends DurableObject {
       const url = new URL(req.url);
       if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
       const parts = url.pathname.slice(5).split('/');
+      // The owner name can only be taken while OWNER_SIGNUP is set.
+      if (req.method === 'POST' && ['signup', 'claim', 'rename'].includes(parts[0]) && !this.env.OWNER_SIGNUP
+          && str(JSON.parse(raw || '{}')?.user, 20).toLowerCase() === 'nexero')
+        return reply(409, { error: 'That username is taken.' });
       if (parts[0] === 'admin') return reply(200, this.admin(req, JSON.parse(raw || '{}')));
       if (parts[0] === 'help' && req.method === 'GET') {
         const data = /^[0-9a-f]{32}$/.test(parts[1]) && this.ctx.storage.kv.get('hi:' + parts[1]);
