@@ -1829,4 +1829,14 @@ main.land #join{max-width:400px;width:100%;box-sizing:border-box;margin:50px aut
 }
 route();
 </script>
+<script>
+// Admin page: extra domains the site may be served from.
+const domainAdmin=adminPage;
+adminPage=async function(){
+  await domainAdmin();
+  const {domains}=await api('admin',{action:'list'});
+  $('#panel').insertAdjacentHTML('beforebegin',`<section><h2>Domains</h2><p>${domains.map(esc).join(', ')||'No extra domains yet.'}</p><form id="domain"><input name="domain" placeholder="example.com" required><button value="">Add domain</button><button value="1">Remove domain</button><p class="err" role="alert"></p></form></section>`);
+  on('#domain','submit',async e=>{e.target.querySelector('.err').textContent='';await api('admin',{action:'domain',...Object.fromEntries(new FormData(e.target)),remove:!!e.submitter?.value});adminPage()});
+};
+</script>
 </body></html>
