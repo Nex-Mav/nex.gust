@@ -102,6 +102,10 @@ function pick(u, tier) {
   return RESULTS[tier][u.last].replace('{n}', u.page.name);
 }
 
+// The only places this app will run. localhost is for testing on your own computer.
+const HOSTS = ['nex-gust.nexero.workers.dev', 'localhost', '127.0.0.1'];
+// Sessions end after 30 days without use.
+const SESSION_MS = 30 * 864e5;
 const hits = new Map();
 function limited(key, max) {
   const now = Date.now(), a = (hits.get(key) || []).filter(t => now - t < 60000);
@@ -362,8 +366,12 @@ function api(kv, method, parts, b, token, ip) {
     const who = str(b.who, 24), ans = Array.isArray(b.answers) ? b.answers : [], v = u.vault || [];
     if (!who || !v.length) fail(400, 'Enter your name first.');
     u.tries ||= [];
+    // Ten tries a day from one address, whatever name is typed.
+    const key = `vt:${name}:${digest((kv.get('salt') || '') + ip)}`, recent = (kv.get(key) || []).filter(t => Date.now() - t < 864e5);
+    if (recent.length >= 10) fail(429, 'No more vault tries today.');
     if (u.tries.filter(t => t.who.toLowerCase() === who.toLowerCase()).length >= 3) fail(429, 'No tries left for that name.');
     const score = v.filter((q, i) => q.a[0] === ans[i]).length, open = score >= Math.ceil(v.length * .9);
+    kv.put(key, [...recent, Date.now()]);
     u.tries.unshift({ id: id(), who, score, total: v.length, picks: ans.slice(0, 10).map(x => str(x, 80)) });
     u.tries.length = Math.min(u.tries.length, 50); store(name, u);
     return { score, total: v.length, open, secret: open ? u.secret : '', tries: scores(clean(u, u.tries)) };
@@ -668,6 +676,13 @@ export class Store extends DurableObject {
       const url = new URL(req.url);
       if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
       const parts = url.pathname.slice(5).split('/');
+      const token = req.headers.get('Authorization') || '';
+      if (/^[0-9a-f]{32}$/.test(token)) {
+        const store = this.ctx.storage.kv, end = store.get('sx:' + token);
+        if (end < Date.now() || parts[0] === 'logout') { store.delete('s:' + token); store.delete('sx:' + token); }
+        else if (store.get('s:' + token)) store.put('sx:' + token, Date.now() + SESSION_MS);
+      }
+      if (parts[0] === 'logout') return reply(200, { ok: true });
       // The owner name can only be taken while OWNER_SIGNUP is set.
       if (req.method === 'POST' && ['signup', 'claim', 'rename'].includes(parts[0]) && !this.env.OWNER_SIGNUP
           && str(JSON.parse(raw || '{}')?.user, 20).toLowerCase() === 'nexero')
@@ -726,7 +741,9 @@ export class Store extends DurableObject {
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), store = env.STORE.get(env.STORE.idFromName('main'));
+    const url = new URL(req.url);
+    if (!HOSTS.includes(url.hostname)) return new Response('Not found.', { status: 404 });
+    const store = env.STORE.get(env.STORE.idFromName('main'));
     if (/^\/(api|auth)\//.test(url.pathname)) return store.fetch(req);
     let html = page, status = url.pathname === '/' ? 200 : 404;
     // Link previews (Discord and so on) get the profile owner's name.
