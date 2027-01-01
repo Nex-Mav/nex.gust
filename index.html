@@ -1421,7 +1421,7 @@ main:has(.dash) section:not([hidden]){animation:focusin .45s ease backwards}
 }
 #res li{list-style:none;margin:10px 0;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--text) 6%,transparent)}#res ul{padding:0}
 #res p,#resopen p{white-space:pre-wrap;overflow-wrap:anywhere}#res textarea,#res input{width:100%;box-sizing:border-box}
-#resopen h2{padding-right:44px}#resopen .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
+#offer h2{padding-right:44px}#offer .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}#resopen h2{padding-right:44px}#resopen .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
 </style>
 <script>
 const resEdit=edit;
@@ -1524,11 +1524,11 @@ main.pf #made{bottom:72px}
 #gbtn{right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 #mute{left:12px;top:calc(12px + env(safe-area-inset-top,0px))}
 #mute[aria-pressed=true]{opacity:.5}
-#drawer{margin:0 0 0 auto;width:min(380px,100vw);height:100dvh;max-height:100dvh;max-width:100vw;box-sizing:border-box;border:0;border-radius:18px 0 0 18px;padding:56px 14px 14px;overflow-y:auto;background:var(--bg);color:var(--text)}
-#drawer[open]{animation:slidein .3s ease}
-#drawer::backdrop{background:#0006}
-#drawer .pane{display:block}#drawer .who .sw{font-size:.85rem}
-#drawer>.x{position:absolute;top:10px;right:10px;width:36px;height:36px;margin:0;padding:0}
+#drawer,#qdrawer{margin:0 0 0 auto;width:min(380px,100vw);height:100dvh;max-height:100dvh;max-width:100vw;box-sizing:border-box;border:0;border-radius:18px 0 0 18px;padding:56px 14px 14px;overflow-y:auto;background:var(--bg);color:var(--text)}
+#drawer[open],#qdrawer[open]{animation:slidein .3s ease}
+#drawer::backdrop,#qdrawer::backdrop{background:#0006}
+#drawer .pane,#qdrawer .pane{display:block}#drawer .who .sw{font-size:.85rem}
+#drawer>.x,#qdrawer>.x{position:absolute;top:10px;right:10px;width:36px;height:36px;margin:0;padding:0}
 @keyframes slidein{from{translate:100% 0}}
 @keyframes pulse{50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){#drawer[open],main.pf #enter #go{animation:none}}
@@ -1560,6 +1560,91 @@ main.pf #made{bottom:72px}
       d.onclick=e=>{if(e.target===d&&e.offsetX<0)d.close()};
     }
   };
+}
+</script>
+<style>
+/* Visitor actions: a column of icons on the middle left */
+#dock{position:fixed;left:10px;top:50%;translate:0 -50%;z-index:4;display:flex;flex-direction:column;gap:10px}
+#dock button{width:44px;height:44px;margin:0;padding:0;display:flex;align-items:center;justify-content:center}
+#dock #gbtn{position:static}
+main.pf{padding-left:64px;padding-right:64px}
+@media(max-width:600px){main.pf{padding-left:62px;padding-right:12px}}
+main.pf #meta{right:0}
+/* Admin uses the whole screen */
+main.admin{max-width:none;width:100%;box-sizing:border-box;padding:16px 24px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;align-items:start}
+main.admin>*{margin:0}main.admin>#back,main.admin>h1,main.admin>#panel,main.admin>dialog{grid-column:1/-1}main.admin>#back{justify-self:start;width:auto}
+main.admin #users{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px;align-items:stretch}
+/* Quick tour */
+#tour{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--text);overflow:hidden}
+#tour::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+#tour .spot{position:fixed;border-radius:12px;border:2px solid #fff;box-shadow:0 0 0 200vmax #000b;transition:all .25s}
+#tour .tip{position:fixed;width:min(300px,calc(100vw - 24px));box-sizing:border-box;padding:16px;border-radius:14px;background:var(--card);box-shadow:0 10px 30px #000a}
+#tour .tip div{display:flex;gap:8px}#tour .tip button{flex:1;margin:0}
+</style>
+<script>
+{
+  const svg=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const dockVisit=visit;
+  visit=async function(name){
+    await dockVisit(name);
+    if(!app.classList.contains('pf')||$('#dock'))return;
+    app.insertAdjacentHTML('beforeend','<div id="dock"></div>');
+    const dock=$('#dock'),title=$('.hero h1')?.textContent||name,old=$('#share');
+    const add=(id,label,d)=>{dock.insertAdjacentHTML('beforeend',`<button type="button" id="${id}" aria-label="${label}" title="${label}">${svg(d)}</button>`);return $('#'+id)};
+    old?.remove();
+    const icon='M12 15V3m0 0L7 8m5-5 5 5M5 13v7h14v-7',sb=add('pshare','Share this profile',icon);
+    sb.onclick=async()=>{const text=`${title} made a website for their profile! ${location.origin}/${name}`;
+      try{await navigator.clipboard.writeText(text);sb.textContent='✓';setTimeout(()=>sb.innerHTML=svg(icon),1500)}catch{prompt('Copy this:',text)}};
+    if($('#gbtn'))dock.append($('#gbtn'));
+    const quiz=$('.pane[data-tab=quiz]');
+    if(quiz?.querySelector('#games')?.children.length){
+      app.insertAdjacentHTML('beforeend','<dialog id="qdrawer" class="sheet" aria-label="Quiz"><button type="button" class="x" aria-label="Close">✕</button></dialog>');
+      const d=$('#qdrawer');d.append(quiz);d.querySelector('.x').onclick=()=>d.close();
+      const qb=add('qbtn','Quiz','M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01');
+      qb.onclick=()=>d.showModal();
+      if(location.hash==='#quiz')$('#go')?.addEventListener('click',()=>qb.click());
+    }
+  };
+
+  // Quick tour, offered once on this browser for each account.
+  const STEPS=[['Overview','Your username, views, messages and how complete your profile is.'],['Profile','Change your name, picture and bio.'],['Quizzes','Make quizzes and see your messages settings.'],['Personalization','Themes, backgrounds, layout and effects.'],['Views','See how many people visit and where they come from.'],['Inbox','Read what people have sent you.'],['Leaderboard','See the most viewed profiles.'],['Help','Open a ticket if something is wrong.'],['Account','Password, recovery email and other settings.'],['#bell','Notifications and announcements.'],['.contact .side','Open your public page.'],['#share2,#share','Copy your profile link to share it.'],['#leave,#out','Log out.'],['#peek','Preview your page while you edit.']];
+  const tour=()=>{
+    app.insertAdjacentHTML('beforeend','<dialog id="tour" aria-label="Quick tour"><div class="spot"></div><div class="tip" aria-live="polite"><b></b><p></p><div><button type="button" data-t="skip">End tour</button><button type="button" data-t="next">Next</button></div></div></dialog>');
+    const d=$('#tour'),dash=$('.dash'),find=k=>/^[#.]/.test(k)?[...document.querySelectorAll(k)].find(e=>e.getClientRects().length):[...dash.querySelectorAll(':scope>a')].find(a=>a.textContent.trim().startsWith(k));
+    const small=matchMedia('(max-width:1024px)').matches;
+    if(small){dash.style.transition='none';dash.classList.add('open')}
+    const steps=STEPS.filter(s=>find(s[0]));let i=0;
+    const show=()=>{const [key,text]=steps[i],el=find(key);el.scrollIntoView({block:'nearest'});
+      const r=el.getBoundingClientRect(),spot=d.querySelector('.spot'),tip=d.querySelector('.tip');
+      Object.assign(spot.style,{left:r.left-4+'px',top:r.top-4+'px',width:r.width+8+'px',height:r.height+8+'px'});
+      tip.querySelector('b').textContent=/^[#.]/.test(key)?el.getAttribute('aria-label')||el.title||el.textContent.trim():el.textContent.trim().replace(/\d+\+?$/,'');
+      tip.querySelector('p').textContent=text;d.querySelector('[data-t=next]').textContent=i===steps.length-1?'Finish':'Next';
+      // Beside the item when there is room, otherwise above or below it.
+      const w=tip.offsetWidth,ht=tip.offsetHeight,beside=r.right+16+w<innerWidth;
+      tip.style.left=(beside?r.right+16:Math.max(12,Math.min(r.left,innerWidth-w-12)))+'px';
+      tip.style.top=Math.max(12,Math.min(beside?r.top:r.bottom+16+ht<innerHeight?r.bottom+16:r.top-ht-16,innerHeight-ht-12))+'px';
+    };
+    d.onclick=e=>{const t=e.target.dataset.t;if(t==='skip'||t==='next'&&++i>=steps.length)d.close();else if(t==='next')show()};
+    d.onclose=()=>{d.remove();if(small){dash.classList.remove('open');dash.style.transition=''}};
+    d.showModal();show();
+  };
+  const tourEdit=edit;
+  edit=async function(){
+    await tourEdit();
+    const who=$('.chip small')?.textContent;if(!$('.dash')||!who)return;
+    const key='tour'+who;
+    try{if(localStorage[key])return}catch{return}
+    // Wait for any other popup to be closed first.
+    const offer=()=>{if(!$('.dash')||$('#offer'))return;
+      if(document.querySelector('dialog[open]'))return setTimeout(offer,1500);
+      const d=popup('offer','Quick tour','<h2>Take a quick tour?</h2><p>See what each button does.</p><button type="button" id="starttour">Start tour</button><button type="button" id="notour">No thanks</button>');
+      try{localStorage[key]='1'}catch{}
+      $('#notour').onclick=()=>d.close();$('#starttour').onclick=()=>{d.close();tour()};
+    };
+    setTimeout(offer,800);
+  };
+  const wideAdmin=adminPage;
+  adminPage=async function(){await wideAdmin();if($('#panel'))app.classList.add('admin')};
 }
 route();
 </script>
