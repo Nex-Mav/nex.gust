@@ -550,6 +550,14 @@ export class Store extends DurableObject {
       }
       return { ok: true };
     }
+    // Extra domains this app may be served from.
+    if (b.action === 'domain') {
+      const domains = kv.get('domains') || [], host = str(b.domain, 253).toLowerCase();
+      if (!/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(host)) fail(400, 'Enter a domain like example.com, without https:// or a path.');
+      if (!b.remove && domains.length >= 20) fail(400, 'You can add up to 20 domains.');
+      kv.put('domains', b.remove ? domains.filter(d => d !== host) : [...new Set([...domains, host])]);
+      return { ok: true };
+    }
     if (b.action !== 'list') {
       if (n === 'nexero') fail(400, 'You cannot do that to the owner.');
       if (coowners(kv).includes(n) && me !== 'nexero') fail(403, 'Only the owner can do that to a co-owner.');
@@ -568,7 +576,7 @@ export class Store extends DurableObject {
     let count = kv.get('count') || 0;
     for (const e of all.filter(e => !e.u.num).sort((x, y) => (x.u.joined || 0) - (y.u.joined || 0))) { e.u.num = ++count; kv.put(e.k, e.u); }
     kv.put('count', count);
-    return { me, coowners: coowners(kv), users: all.map(e => ({ user: e.user, num: e.u.num, joined: e.u.joined || 0, deleted: e.deleted, social: !e.u.pw, email: e.u.email || '', hasEmail: !!e.u.mail })).sort((x, y) => x.num - y.num) };
+    return { me, coowners: coowners(kv), domains: kv.get('domains') || [], users: all.map(e => ({ user: e.user, num: e.u.num, joined: e.u.joined || 0, deleted: e.deleted, social: !e.u.pw, email: e.u.email || '', hasEmail: !!e.u.mail })).sort((x, y) => x.num - y.num) };
   }
 
   // Help tickets. "nexero" picks helpers; helpers and nexero see every ticket.
@@ -676,6 +684,7 @@ export class Store extends DurableObject {
       const url = new URL(req.url);
       if (url.pathname.startsWith('/auth/')) return await this.oauth(req, url);
       const parts = url.pathname.slice(5).split('/');
+      if (parts[0] === 'hostok') return reply(200, { ok: (this.ctx.storage.kv.get('domains') || []).includes(url.hostname) });
       const token = req.headers.get('Authorization') || '';
       if (/^[0-9a-f]{32}$/.test(token)) {
         const store = this.ctx.storage.kv, end = store.get('sx:' + token);
@@ -742,8 +751,10 @@ export class Store extends DurableObject {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (!HOSTS.includes(url.hostname)) return new Response('Not found.', { status: 404 });
     const store = env.STORE.get(env.STORE.idFromName('main'));
+    // Built-in domains always work. Others must be added on the Admin page.
+    if (!HOSTS.includes(url.hostname) && !(await (await store.fetch(new Request(url.origin + '/api/hostok'))).json()).ok)
+      return new Response('Not found.', { status: 404 });
     if (/^\/(api|auth)\//.test(url.pathname)) return store.fetch(req);
     let html = page, status = url.pathname === '/' ? 200 : 404;
     // Link previews (Discord and so on) get the profile owner's name.
