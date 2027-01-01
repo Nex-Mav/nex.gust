@@ -1649,31 +1649,49 @@ main.admin #users{display:grid;grid-template-columns:repeat(auto-fill,minmax(min
 </script>
 <style>
 /* Logged-out home page */
-main.land{max-width:1040px;width:100%;box-sizing:border-box;margin:0 auto;padding:90px 16px 40px;--pink:#a855f7}
-main.land::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(90% 55% at 50% 0,#a855f733,transparent 70%),#0b0a0e}
-main.land::after{content:"";position:fixed;inset:-200px 0 0;z-index:-1;pointer-events:none;opacity:.5;background-image:radial-gradient(2px 2px at 30px 40px,#fff,transparent),radial-gradient(1.5px 1.5px at 130px 150px,#fff,transparent),radial-gradient(1px 1px at 190px 70px,#fff,transparent);background-size:210px 200px;animation:fall 14s linear infinite}
+main.land{max-width:1040px;width:100%;box-sizing:border-box;margin:0 auto;padding:90px 16px 40px;--hi:var(--text);--panel:color-mix(in srgb,var(--text) 6%,var(--bg));--line:color-mix(in srgb,var(--text) 13%,transparent)}
+main.land::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(90% 55% at 50% 0,color-mix(in srgb,var(--text) 14%,transparent),transparent 70%),var(--bg)}
+main.land::after{content:"";position:fixed;inset:-200px 0 0;z-index:-1;pointer-events:none;opacity:.5;background-image:radial-gradient(2px 2px at 30px 40px,var(--text),transparent),radial-gradient(1.5px 1.5px at 130px 150px,var(--text),transparent),radial-gradient(1px 1px at 190px 70px,var(--text),transparent);background-size:210px 200px;animation:fall 14s linear infinite}
 @keyframes fall{to{translate:0 200px}}
-.lnav{position:fixed;top:12px;bottom:auto;right:auto;height:auto;margin:0;flex-direction:row;flex-wrap:nowrap;transform:none;left:50%;translate:-50% 0;z-index:6;width:min(1000px,calc(100vw - 132px));box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-radius:16px;background:#16141cd9;backdrop-filter:blur(14px);border:1px solid #ffffff17}
+.lnav{position:fixed;top:12px;bottom:auto;right:auto;height:auto;margin:0;flex-direction:row;flex-wrap:nowrap;transform:none;left:50%;translate:-50% 0;z-index:6;width:min(1000px,calc(100vw - 20px));box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-radius:16px;background:color-mix(in srgb,var(--panel) 85%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line)}
 main.land .bento>section{min-height:0;aspect-ratio:auto}@media(max-width:600px){main.land .bento{grid-template-columns:1fr}}
 .lnav a,.lnav button{flex:none}.lnav b{margin-right:auto;white-space:nowrap}.lnav a,.lnav button{width:auto;margin:0;padding:8px 12px;background:none;color:inherit;border:0;font:inherit;font-size:.9rem;text-decoration:none;white-space:nowrap}
-.lnav #navin{background:var(--pink);color:#fff}
-@media(max-width:700px){.lnav{left:10px;translate:none;width:calc(100vw - 74px)}.lnav .wide-only{display:none}}
+.lnav #navin{background:var(--hi);color:var(--bg)}
+@media(max-width:700px){.lnav .wide-only{display:none}}
+body:has(main.land) #mode{display:none}
 .lhero{text-align:center;padding:40px 0 10px}.lhero h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;margin:0 0 14px}
 .lbtns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}.lbtns button{width:auto;margin:0;padding:12px 22px}
-main.land .primary,main.land #signup button,main.land #claim button{background:var(--pink);color:#fff}
-.mocks{display:flex;justify-content:center;perspective:900px;margin:34px 0}
-.mocks div{width:min(220px,31%);height:250px;border-radius:16px;border:1px solid #a855f766;background:linear-gradient(160deg,#2a1b3d,#121016);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;box-shadow:0 20px 50px #0008;transition:transform .3s}
-.mocks div:first-child{transform:rotateY(22deg) translateX(14px)}.mocks div:last-child{transform:rotateY(-22deg) translateX(-14px)}.mocks div:nth-child(2){z-index:1;height:280px}
-.mocks div:hover{transform:translateY(-8px)}.mocks i{display:block;width:64px;height:64px;border-radius:50%;background:var(--pink)}.mocks u{display:block;width:60%;height:10px;border-radius:9px;background:#fff3}
-#claim{display:flex;gap:8px;align-items:center;max-width:440px;margin:0 auto 40px;padding:6px 6px 6px 14px;border-radius:14px;background:#16141c;border:1px solid #ffffff17}
+main.land .primary,main.land #claim button,main.land #signup .go{background:var(--hi);color:var(--bg)}
+.tops{display:flex;justify-content:center;align-items:center;gap:12px;margin:34px 0;min-height:230px}
+.tops a{width:min(210px,31%);box-sizing:border-box;padding:22px 10px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--text) 12%,var(--bg)),var(--panel));display:flex;flex-direction:column;align-items:center;gap:8px;color:inherit;text-decoration:none;text-align:center;box-shadow:0 20px 50px #0005;transition:translate .35s,border-color .35s}
+.tops a:hover{translate:0 -8px;border-color:var(--hi)}.tops a.first{order:1;padding:38px 10px}.tops a.second{order:0}.tops a.third{order:2}
+.tops i{width:64px;height:64px;border-radius:50%;background:var(--hi);color:var(--bg);display:flex;align-items:center;justify-content:center;font:700 1.6rem system-ui;text-transform:uppercase}
+.tops b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tops small{opacity:.65}
+#claim{display:flex;gap:8px;align-items:center;max-width:440px;margin:0 auto 40px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 #claim span{opacity:.6;white-space:nowrap;overflow:hidden;max-width:46%;text-overflow:ellipsis}#claim input{flex:1;min-width:0;margin:0;border:0;background:none;padding:8px 0}#claim button{width:auto;margin:0;white-space:nowrap}
 .faq{max-width:700px;margin:40px auto}.faq h2,.cta{text-align:center}
-.faq details{margin:8px 0;padding:14px 16px;border-radius:12px;background:#16141c;border:1px solid #ffffff12}.faq details[open],.faq details:hover{border-color:var(--pink)}.faq summary{cursor:pointer}
-.cta{margin:40px 0;padding:36px 16px;border-radius:20px;background:linear-gradient(160deg,#3b1d5e,#16141c)}.cta button{width:auto;padding:12px 22px}
-.lfoot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;border-top:1px solid #ffffff17;padding-top:24px}
+.qa{margin:8px 0;border-radius:12px;background:var(--panel);border:1px solid var(--line);transition:border-color .3s}.qa:hover,.qa.open{border-color:var(--hi)}
+main.land .qa>button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:0;padding:15px 16px;background:none;border:0;color:inherit;text-align:left}
+.qa .chv{rotate:-90deg;transition:rotate .35s}.qa.open .chv{rotate:90deg}
+.qa>div{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.4,0,.2,1),visibility .4s;visibility:hidden}.qa.open>div{grid-template-rows:1fr;visibility:visible}
+.qa>div>div{overflow:hidden}.qa p{margin:0;padding:0 16px 16px;opacity:0;transition:opacity .3s}.qa.open p{opacity:.85}
+.cta{margin:40px 0;padding:36px 16px;border-radius:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--text) 16%,var(--bg)),var(--panel));border:1px solid var(--line)}.cta button{width:auto;padding:12px 22px}
+.lfoot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;border-top:1px solid var(--line);padding-top:24px}
 .lfoot a,.lfoot button{display:block;width:auto;margin:6px 0;padding:0;background:none;border:0;color:inherit;opacity:.7;font:inherit;font-size:.9rem;text-align:left;text-decoration:none}
-@media(prefers-reduced-motion:reduce){main.land::after{animation:none}}
-@media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){.faq,.cta,main.land .bento>section{animation:focusin linear backwards;animation-timeline:view();animation-range:entry 0% entry 55%}}}
+/* Sections glide into view as you scroll */
+@media(prefers-reduced-motion:no-preference){html:has(main.land){scroll-behavior:smooth}
+main.land .rv{opacity:0;translate:0 36px;filter:blur(8px);transition:opacity .8s ease,translate .8s cubic-bezier(.2,.7,.2,1),filter .8s ease}
+main.land .rv.in{opacity:1;translate:0 0;filter:none}}
+@media(prefers-reduced-motion:reduce){main.land::after{animation:none}.qa>div,.qa p{transition:none}}
+/* Sign up, one step at a time */
+main.land #join{max-width:400px;width:100%;box-sizing:border-box;margin:50px auto;padding:28px;border-radius:18px;background:var(--panel);border:1px solid var(--line);scroll-margin-top:90px}
+#join h2{margin:0 0 4px;text-align:left}#join .sub{margin:0 0 16px;opacity:.65;font-size:.9rem}
+#join form{display:flex;flex-direction:column;gap:10px}#join input,#join button,#join .social{margin:0;width:100%;box-sizing:border-box}
+#join [hidden]{display:none!important}#join .step{animation:stepin .35s ease}
+#join .linkish,#join #open{background:none;border:0;color:inherit;opacity:.7;padding:4px;width:auto;align-self:flex-start}
+#join #open{display:block;margin:14px auto 0}
+#join .picked{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+@keyframes stepin{from{opacity:0;translate:24px 0}}
 </style>
 <script>
 {
@@ -1685,21 +1703,62 @@ main.land .primary,main.land #signup button,main.land #claim button{background:v
     for(const el of [...app.children])if(el.matches('.logo,h1,p.center,footer,#toplink,#helplink'))if(!el.querySelector('a[href*="d2studio"]'))el.remove();
     const credit=app.querySelector('a[href*="d2studio"]')?.closest('p');
     const discord='https://discord.gg/BFfGcduSEA',mail='https://mail.google.com/mail/?view=cm&fs=1&to=nexero.projects@gmail.com';
-    const mock='<div aria-hidden="true"><i></i><u></u><u style="width:40%"></u><u></u></div>';
     const faq=[['What is nex.gust?','A profile page at your own address, with your links, socials, music and more.'],['Is it free?','Yes, making a profile page is free.'],['What can I do with it?','Change the look, add music, make quizzes for friends and receive anonymous messages.'],['What if I forget my password?','Use “Forgot your password?” when signing in. You need a recovery email or security questions on your account.']];
-    app.insertAdjacentHTML('afterbegin',`<nav class="lnav" aria-label="Main"><b>nex.gust</b><button type="button" class="wide-only" data-go="help">Help</button><a class="wide-only" href="${discord}" target="_blank" rel="noopener">Discord</a><button type="button" data-go="top">Leaderboard</button><button type="button" id="navin" data-go="in">Sign in</button></nav>
+    app.insertAdjacentHTML('afterbegin',`<nav class="lnav" aria-label="Main"><b>nex.gust</b><button type="button" class="wide-only" data-go="help">Help</button><a class="wide-only" href="${discord}" target="_blank" rel="noopener">Discord</a><button type="button" data-go="top">Leaderboard</button><button type="button" id="navmode" aria-label="Switch light or dark mode">◐</button><button type="button" id="navin" data-go="in">Sign in</button></nav>
       <header class="lhero"><h1>Everything about you, on one page.</h1><p>Links, music and style at your own address, made by Nexero.</p><div class="lbtns"><button type="button" class="primary" data-go="join">Sign up free</button><button type="button" data-go="top">See the leaderboard</button></div></header>
-      <div class="mocks">${mock.repeat(3)}</div>
+      <div class="tops" aria-label="Top three profiles"></div>
       <form id="claim"><span>${esc(location.host)}/</span><input name="user" placeholder="username" aria-label="Choose a username" maxlength="20" required><button>Claim now</button></form>`);
     signup.id='join';bento.after(signup);
-    signup.insertAdjacentHTML('afterend',`<div class="faq"><h2>Frequently asked questions</h2>${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
+    signup.insertAdjacentHTML('afterend',`<div class="faq"><h2>Frequently asked questions</h2>${faq.map(([q,a],i)=>`<div class="qa"><button type="button" aria-expanded="false" aria-controls="qa${i}">${q}<i class="chv" aria-hidden="true"></i></button><div id="qa${i}"><div><p>${a}</p></div></div></div>`).join('')}</div>
       <div class="cta"><h2>Your name is waiting.</h2><button type="button" class="primary" data-go="join">Create your page</button></div>
       <footer class="lfoot"><div><b>nex.gust</b><p>Developed by nex.mav from Nexero. Helped out by dumpling.</p></div><div><b>General</b><button type="button" data-go="in">Sign in</button><button type="button" data-go="join">Sign up</button><button type="button" data-go="top">Leaderboard</button></div><div><b>Contact</b><button type="button" data-go="help">Help and contact</button><a href="${discord}" target="_blank" rel="noopener">Discord</a><a href="${mail}" target="_blank" rel="noopener">Email</a></div></footer>`);
     if(credit)app.append(credit);
-    const join=()=>{signup.scrollIntoView({behavior:'smooth',block:'center'});$('#signup [name=user]').focus({preventScroll:true})};
+    const join=()=>{showStep(0);signup.scrollIntoView({behavior:'smooth',block:'center'});$('#signup [name=user]').focus({preventScroll:true})};
     app.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{const go=b.dataset.go;
       if(go==='in')$('#dlg').showModal();else if(go==='join')join();else if(go==='top')openTop(e);else openHelp(e)});
-    $('#claim').onsubmit=e=>{e.preventDefault();$('#signup [name=user]').value=e.target.elements.user.value.trim();join();$('#signup [name=pass]').focus({preventScroll:true})};
+    $('#claim').onsubmit=e=>{e.preventDefault();$('#signup [name=user]').value=e.target.elements.user.value.trim();join();next()};
+
+    // Sign up: username, then email, then password.
+    const form=$('#signup'),user=form.elements.user,email=form.elements.email,pass=form.elements.pass,btn=form.querySelector('button'),error=$('#err');
+    const heading=signup.querySelector('h2');heading.textContent='Create your account';
+    heading.insertAdjacentHTML('afterend','<p class="sub">Your links, music and style in one place.</p>');
+    const social=signup.querySelector('.social');
+    [...signup.querySelectorAll('p.center')].forEach(p=>p.remove());
+    user.placeholder='username';user.autocomplete='username';pass.autocomplete='new-password';
+    form.insertAdjacentHTML('afterbegin','<button type="button" class="linkish back">‹ Back</button><div class="picked"><span></span><button type="button" class="linkish">Edit</button></div>');
+    btn.classList.add('go');form.append(social);
+    const back=form.querySelector('.back'),picked=form.querySelector('.picked');
+    let step=0;
+    const showStep=n=>{step=n;error.textContent='';
+      [user,email,pass].forEach((el,i)=>{el.hidden=i!==n;el.required=i===n&&i!==1;el.classList.toggle('step',i===n)});
+      back.hidden=picked.hidden=!n;social.hidden=n!==1;btn.textContent=n<2?'Continue':'Create account';
+      picked.querySelector('span').textContent=`${location.host}/${user.value.trim().toLowerCase()}`};
+    const next=async()=>{
+      error.textContent='';
+      if(step===0){const name=user.value.trim().toLowerCase();
+        if(!/^[a-z0-9_.]{3,20}$/.test(name)){error.textContent='Use 3-20 letters, numbers, _ or .';return}
+        btn.disabled=true;
+        try{if((await api('recover',{user:name})).found){error.textContent='That username is taken.';return}}catch(x){error.textContent=x.message;return}finally{btn.disabled=false}
+        showStep(1);email.focus({preventScroll:true});
+      }else if(step===1){if(!email.checkValidity()){error.textContent='Check your email address.';return}showStep(2);pass.focus({preventScroll:true})}
+    };
+    // Runs before the account is created, so earlier steps only move forward.
+    signup.addEventListener('submit',e=>{if(step<2){e.preventDefault();e.stopImmediatePropagation();next()}},true);
+    back.onclick=()=>showStep(step-1);picked.querySelector('button').onclick=()=>showStep(0);
+    showStep(0);
+
+    // One answer open at a time.
+    const qas=[...app.querySelectorAll('.qa')];
+    qas.forEach(q=>q.firstElementChild.onclick=()=>{const open=!q.classList.contains('open');
+      qas.forEach(o=>{o.classList.toggle('open',o===q&&open);o.firstElementChild.setAttribute('aria-expanded',o===q&&open)})});
+
+    // Reveal each block the first time it scrolls into view.
+    if('IntersectionObserver'in window){const seen=new IntersectionObserver(list=>list.forEach(x=>{if(x.isIntersecting){x.target.classList.add('in');seen.unobserve(x.target)}}),{rootMargin:'0px 0px -8% 0px'});
+      app.querySelectorAll('.tops,#claim,.bento>section,#join,.faq h2,.qa,.cta,.lfoot').forEach((el,i)=>{el.classList.add('rv');el.style.transitionDelay=el.matches('.qa,.bento>section')?i%4*70+'ms':'';seen.observe(el)})}
+
+    $('#navmode').onclick=()=>document.getElementById('mode')?.click();
+    const tops=app.querySelector('.tops');
+    api('top').then(({top})=>{tops.innerHTML=top.slice(0,3).map((e,i)=>`<a class="${['first','second','third'][i]}" href="/${esc(e.user)}"><i aria-hidden="true">${esc([...(e.name||e.user)][0])}</i><b>${esc(e.name||e.user)}</b><small>#${i+1} · ${+e.views} views</small></a>`).join('');if(!tops.children.length)tops.remove()}).catch(()=>tops.remove());
   };
 }
 </script>
