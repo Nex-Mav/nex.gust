@@ -498,7 +498,9 @@ export class Store extends DurableObject {
       }
       if (!res.ok || answer !== 'ok') {
         console.error('Mail script:', res.status, answer.slice(0, 300));
-        fail(502, 'Could not send your verification code.');
+        // Shows the script's one-word reply, to help find the fault. Never includes the secret.
+        const why = /^[a-z_]{1,20}$/.test(answer) ? answer : 'web page or unknown reply, status ' + res.status;
+        fail(502, `Could not send your verification code (${why}).`);
       }
       // Read again: the account may have changed while the email was sending.
       const now = kv.get('u:' + n);
