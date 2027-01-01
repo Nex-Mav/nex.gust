@@ -1421,7 +1421,7 @@ main:has(.dash) section:not([hidden]){animation:focusin .45s ease backwards}
 }
 #res li{list-style:none;margin:10px 0;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--text) 6%,transparent)}#res ul{padding:0}
 #res p,#resopen p{white-space:pre-wrap;overflow-wrap:anywhere}#res textarea,#res input{width:100%;box-sizing:border-box}
-#offer h2{padding-right:44px}#offer .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}#resopen h2{padding-right:44px}#resopen .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
+#offer h2{padding-right:44px}#offer .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}#gone h2{padding-right:44px}#gone .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}#resopen h2{padding-right:44px}#resopen .x{position:absolute;top:12px;right:12px;width:34px;height:34px;margin:0;padding:0}
 </style>
 <script>
 const resEdit=edit;
@@ -1772,7 +1772,7 @@ main.land #join{max-width:400px;width:100%;box-sizing:border-box;margin:50px aut
     await filtEdit();
     if(!$('.dash')||$('#filt'))return;
     const tab=location.hash.slice(1).split('-')[0];
-    app.insertAdjacentHTML('beforeend',`<section id="filt" data-p="account"${tab==='account'?'':' hidden'}><h2>Message filter</h2><p>Hides unwanted messages, names and quiz responses. Nothing is deleted.</p><form><label class="sw"><input type="checkbox" name="on">Filter incoming messages</label>
+    app.insertAdjacentHTML('beforeend',`<section id="filt" data-p="account"${tab==='account'?'':' hidden'}><h2>Message filter</h2><p>New messages, names and quiz responses that break the filter are deleted, and the sender is told. Ones you already had are only hidden.</p><form><label class="sw"><input type="checkbox" name="on">Filter incoming messages</label>
       <div class="who"><label class="sw"><input type="radio" name="mode" value="ai" checked>Use our AI</label><label class="sw"><input type="radio" name="mode" value="words">My own words</label></div>
       <label class="words">Words to hide, separated by commas<textarea name="words" rows="3" maxlength="2000"></textarea></label><button>Save filter</button><p class="err" role="alert"></p></form><details><summary>Filtered (<span class="n">0</span>)</summary><div class="list"></div></details></section>`);
     const box=$('#filt'),f=box.querySelector('form'),err=box.querySelector('.err');
@@ -1791,6 +1791,18 @@ main.land #join{max-width:400px;width:100%;box-sizing:border-box;margin:50px aut
     box.querySelector('.list').onclick=async e=>{const b=e.target.closest('[data-id]');if(!b||!confirm('Delete this for good?'))return;
       try{await api('me/'+b.dataset.id,{},'DELETE');draw(await api('filter',{}))}catch(x){fail(x)}};
     api('filter',{}).then(draw,fail);
+  };
+}
+</script>
+<script>
+{
+  // Tell a visitor when the filter has thrown their message away.
+  const send=window.fetch;
+  window.fetch=async(...args)=>{
+    const res=await send(...args);
+    if(res.status===422){const d=popup('gone','Message deleted',`<h2>Message deleted</h2><p>Your message was deleted because it broke this profile’s filter.</p><button type="button">OK</button>`);
+      d.querySelector('button:not(.x)').onclick=()=>d.close()}
+    return res;
   };
 }
 route();
