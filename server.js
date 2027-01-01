@@ -110,7 +110,7 @@ function limited(key, max) {
 }
 // Password reset emails go through a Google Apps Script web app.
 // The secret is NOT kept here: add it in Cloudflare as a secret named MAIL_SECRET.
-const MAIL_URL = 'https://script.google.com/macros/s/AKfycbwoo8Y6_NAHJAFL5Oc8Y3MciIgVU4gZyD7yKL_QU4iwTDRpdlbM7dbFLEGhsbFIeKLFrA/exec';
+const MAIL_URL = 'https://script.google.com/macros/s/AKfycbzaQK8Aez-fTMXgsiGuPPJ5HnPeZtCHJP80N52qGFDxR8xyv8cmNcmbPtUeQt9ZGeFHEw/exec';
 const fail = (code, msg) => { throw { code, msg }; };
 // Security questions. Only salted hashes of the answers are kept.
 const QUESTIONS = ['What was your childhood nickname?', 'What was the name of your first teacher?'];
