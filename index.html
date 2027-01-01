@@ -524,7 +524,7 @@ function recover(){
     const d=await api('reset',{token,pass:f.pass});keep(d.token);box.close();history.replaceState(null,'','/');route()});
   const byEmail=()=>step('Enter your email','<input name="email" type="email" placeholder="Email attached to your account" required>','Send code',async f=>{
     try{await api('forgot',{user,email:f.email})}catch(x){if(x.message.startsWith('No account'))return signUp('That username and email do not match an account, so nothing was sent.');throw x}
-    step('Enter your code','<p>We emailed you a code. It lasts 10 minutes.</p><input name="code" placeholder="12-letter code" maxlength="12" autocomplete="one-time-code" required>','Continue',async g=>{
+    step('Enter your code','<p>We emailed you a code. It lasts 10 minutes. Reset your password once you have logged in.</p><input name="code" placeholder="XXXX-XXXX-XXXX" maxlength="20" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required>','Continue',async g=>{
       const d=await api('login',{user,pass:g.code.trim()});if(!d.reset)throw Error('That code is not right.');newPassword(d.reset)})});
   const byQuestions=questions=>step('Security questions',questions.map((q,i)=>`<label>${esc(q)}<input name="a${i}" maxlength="60" autocomplete="off" required></label>`).join(''),'Check answers',async f=>{
     const d=await api('recover',{user,answers:questions.map((_,i)=>f['a'+i])});newPassword(d.reset)});
