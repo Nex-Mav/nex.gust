@@ -13,6 +13,8 @@ const extra = v => v && typeof v === 'object' && !Array.isArray(v) && JSON.strin
 
 const digest = v => crypto.createHash('sha256').update(v).digest('hex');
 // Only a hash of the recovery email is kept.
+// The address is also kept readable so owners can see it on the Admin page.
+const mailText = v => mailHash(v) ? str(v, 200).toLowerCase() : '';
 const mailHash = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(v, 200)) ? digest(str(v, 200).toLowerCase()) : '';
 const fresh = (n, login) => ({ ...login, joined: Date.now(), views: 0, quiz: [], board: [], inbox: [],
   page: { name: n, bio: '', links: [], theme: 'midnight', avatar: '', banner: '', motion: 'wave', angle: 0, power: 8 } });
@@ -106,9 +108,9 @@ function limited(key, max) {
   a.push(now); hits.set(key, a);
   return a.length > max;
 }
-// EMAIL SETTINGS: paste your two values between the quotes. Keep this file private.
-const MAIL_URL = 'https://script.google.com/macros/s/AKfycbzaQK8Aez-fTMXgsiGuPPJ5HnPeZtCHJP80N52qGFDxR8xyv8cmNcmbPtUeQt9ZGeFHEw/exec';
-const MAIL_SECRET = 'bf31e001892a45e58e5a591056f8b01a1e98bb6b2aa947db81723b21c5a7fd08';
+// Password reset emails go through a Google Apps Script web app.
+// The secret is NOT kept here: add it in Cloudflare as a secret named MAIL_SECRET.
+const MAIL_URL = 'https://script.google.com/macros/s/AKfycbwoo8Y6_NAHJAFL5Oc8Y3MciIgVU4gZyD7yKL_QU4iwTDRpdlbM7dbFLEGhsbFIeKLFrA/exec';
 const fail = (code, msg) => { throw { code, msg }; };
 // Security questions. Only salted hashes of the answers are kept.
 const QUESTIONS = ['What was your childhood nickname?', 'What was the name of your first teacher?'];
@@ -250,7 +252,7 @@ function api(kv, method, parts, b, token, ip) {
       if (kv.get('u:' + n) || kv.get('del:' + n)) fail(409, 'That username is taken.');
       if (p.length < 8) fail(400, 'Password needs 8+ characters.');
       const salt = id();
-      store(n, fresh(n, { salt, pw: hash(p, salt), mail: mailHash(b.email) }));
+      store(n, fresh(n, { salt, pw: hash(p, salt), mail: mailHash(b.email), email: mailText(b.email) }));
     } else {
       const u = kv.get('u:' + n);
       // An emailed one-time password gives no session, only the right to set a new password. It works once.
@@ -401,7 +403,7 @@ export class Store extends DurableObject {
   }
 
   // Social sign-in, recovery email and password reset.
-  account(route, b, req, url) {
+  async account(route, b, req, url) {
     const kv = this.ctx.storage.kv, ip = req.headers.get('CF-Connecting-IP') || 'local';
     const session = n => { const t = id(); kv.put('s:' + t, n); return { token: t, user: n }; };
     if (limited(route + ip, 8)) fail(429, 'Too many tries. Wait a minute.');
@@ -459,7 +461,7 @@ export class Store extends DurableObject {
       if (!u) fail(401, 'Log in first.');
       if (!u.pw) fail(400, 'You sign in with a social account, so there is no password to reset.');
       if (hash(String(b.pass || ''), u.salt) !== u.pw) fail(401, 'Wrong password.');
-      u.mail = mailHash(b.email); kv.put('u:' + n, u);
+      u.mail = mailHash(b.email); u.email = mailText(b.email); kv.put('u:' + n, u);
       return { saved: !!u.mail };
     }
     if (route === 'recover') {
@@ -472,17 +474,34 @@ export class Store extends DurableObject {
       return { found: !!u, social: !!u && !u.pw, email: !!u?.mail, questions: u?.pw && u.sq ? QUESTIONS : null };
     }
     if (route === 'forgot') {
-      if (!(this.env.MAIL_URL || MAIL_URL).startsWith('https://') || (this.env.MAIL_SECRET || MAIL_SECRET).startsWith('PASTE')) fail(503, 'Password reset email is not set up yet.');
-      const n = str(b.user, 20).toLowerCase(), u = kv.get('u:' + n), to = str(b.email, 200);
+      const mailUrl = this.env.MAIL_URL || MAIL_URL;
+      const mailSecret = this.env.MAIL_SECRET;
+      if (!mailUrl.startsWith('https://') || !mailSecret) fail(503, 'Password reset email is not configured.');
+      const n = str(b.user, 20).toLowerCase();
+      const u = kv.get('u:' + n);
+      const to = str(b.email, 200);
       if (!u?.pw || !u.mail || u.mail !== mailHash(to)) fail(404, 'No account matches that username and email.');
       if (limited('mail' + n, 2)) fail(429, 'A code was just sent. Wait a minute.');
-      {
-        const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
-        const code = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join(''), salt = id();
-        kv.put('u:' + n, { ...u, otp: { salt, h: hash(code, salt), exp: Date.now() + 6e5 } });
-        this.ctx.waitUntil(fetch(this.env.MAIL_URL || MAIL_URL, { method: 'POST', body: JSON.stringify({ secret: this.env.MAIL_SECRET || MAIL_SECRET, to, code }) })
-          .then(async res => { const t = await res.text(); if (t !== 'ok') console.error('Mail script:', res.status, t.slice(0, 300)); }));
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
+      const code = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join('');
+      const salt = id();
+      let res, answer;
+      try {
+        res = await fetch(mailUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ secret: mailSecret, to, code }), signal: AbortSignal.timeout(20000) });
+        answer = (await res.text()).trim();
+      } catch (error) {
+        console.error('Mail request failed:', error);
+        fail(502, 'Could not reach the email service.');
       }
+      if (!res.ok || answer !== 'ok') {
+        console.error('Mail script:', res.status, answer.slice(0, 300));
+        fail(502, 'Could not send your verification code.');
+      }
+      // Read again: the account may have changed while the email was sending.
+      const now = kv.get('u:' + n);
+      if (!now || now.mail !== mailHash(to)) fail(404, 'No account matches that username and email.');
+      kv.put('u:' + n, { ...now, email: mailText(to), otp: { salt, h: hash(code, salt), exp: Date.now() + 600000 } });
       return { ok: true };
     }
     const k = 'r:' + digest(String(b.token || '')), r = kv.get(k), p = String(b.pass || '');
@@ -537,7 +556,7 @@ export class Store extends DurableObject {
     let count = kv.get('count') || 0;
     for (const e of all.filter(e => !e.u.num).sort((x, y) => (x.u.joined || 0) - (y.u.joined || 0))) { e.u.num = ++count; kv.put(e.k, e.u); }
     kv.put('count', count);
-    return { me, coowners: coowners(kv), users: all.map(e => ({ user: e.user, num: e.u.num, joined: e.u.joined || 0, deleted: e.deleted, social: !e.u.pw })).sort((x, y) => x.num - y.num) };
+    return { me, coowners: coowners(kv), users: all.map(e => ({ user: e.user, num: e.u.num, joined: e.u.joined || 0, deleted: e.deleted, social: !e.u.pw, email: e.u.email || '', hasEmail: !!e.u.mail })).sort((x, y) => x.num - y.num) };
   }
 
   // Help tickets. "nexero" picks helpers; helpers and nexero see every ticket.
@@ -656,7 +675,7 @@ export class Store extends DurableObject {
       if (parts[0] === 'qimg') return this.picture(req, parts, raw, reply);
       if (parts[0] === 'audio') return this.audio(req, parts[1], raw, reply);
       if (req.method === 'POST' && ['ticket', 'claim', 'rename', 'password', 'email', 'forgot', 'reset', 'recover'].includes(parts[0]))
-        return reply(200, this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
+        return reply(200, await this.account(parts[0], JSON.parse(raw || '{}') || {}, req, url));
       const kv = this.ctx.storage.kv;
       if (parts[0] === 'filter') {
         const auth = req.headers.get('Authorization') || '', n = /^[0-9a-f]{32}$/.test(auth) && kv.get('s:' + auth);
