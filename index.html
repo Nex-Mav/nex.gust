@@ -1702,6 +1702,38 @@ main.land .primary,main.land #signup button,main.land #claim button{background:v
     $('#claim').onsubmit=e=>{e.preventDefault();$('#signup [name=user]').value=e.target.elements.user.value.trim();join();$('#signup [name=pass]').focus({preventScroll:true})};
   };
 }
+</script>
+<style>
+#filt textarea{width:100%;box-sizing:border-box}#filt .nrow span{flex:1;overflow-wrap:anywhere}#filt .nrow button{width:auto;margin:0}
+</style>
+<script>
+{
+  const filtEdit=edit;
+  edit=async function(){
+    await filtEdit();
+    if(!$('.dash')||$('#filt'))return;
+    const tab=location.hash.slice(1).split('-')[0];
+    app.insertAdjacentHTML('beforeend',`<section id="filt" data-p="account"${tab==='account'?'':' hidden'}><h2>Message filter</h2><p>Hides unwanted messages, names and quiz responses. Nothing is deleted.</p><form><label class="sw"><input type="checkbox" name="on">Filter incoming messages</label>
+      <div class="who"><label class="sw"><input type="radio" name="mode" value="ai" checked>Use our AI</label><label class="sw"><input type="radio" name="mode" value="words">My own words</label></div>
+      <label class="words">Words to hide, separated by commas<textarea name="words" rows="3" maxlength="2000"></textarea></label><button>Save filter</button><p class="err" role="alert"></p></form><details><summary>Filtered (<span class="n">0</span>)</summary><div class="list"></div></details></section>`);
+    const box=$('#filt'),f=box.querySelector('form'),err=box.querySelector('.err');
+    const sync=()=>box.querySelector('.words').hidden=f.elements.mode.value!=='words';
+    f.addEventListener('change',sync);sync();
+    const draw=d=>{
+      if(!box.isConnected)return;
+      f.elements.on.checked=d.filter.on;f.elements.mode.value=d.filter.mode;f.elements.words.value=d.filter.words.join(', ');sync();
+      err.textContent=d.filter.on&&d.filter.mode==='ai'&&d.aiReady===false?'The AI filter is not set up on this site yet.':'';
+      box.querySelector('.n').textContent=d.hidden.length;
+      box.querySelector('.list').innerHTML=d.hidden.map(m=>`<div class="nrow"><span><b>${esc(m.who)}</b><br>${esc(m.text)}</span><button type="button" data-id="${m.id}">Delete</button></div>`).join('')||'<p>Nothing filtered.</p>';
+    };
+    const fail=x=>err.textContent=x.message;
+    f.onsubmit=async e=>{e.preventDefault();err.textContent='';const btn=f.querySelector('button');btn.disabled=true;
+      try{await api('filter',{action:'save',on:f.elements.on.checked,mode:f.elements.mode.value,words:f.elements.words.value});await edit();alert('Filter saved.')}catch(x){fail(x)}finally{btn.disabled=false}};
+    box.querySelector('.list').onclick=async e=>{const b=e.target.closest('[data-id]');if(!b||!confirm('Delete this for good?'))return;
+      try{await api('me/'+b.dataset.id,{},'DELETE');draw(await api('filter',{}))}catch(x){fail(x)}};
+    api('filter',{}).then(draw,fail);
+  };
+}
 route();
 </script>
 </body></html>
