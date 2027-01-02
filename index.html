@@ -1794,7 +1794,7 @@ main.land #join{max-width:400px;width:100%;box-sizing:border-box;margin:50px aut
     await filtEdit();
     if(!$('.dash')||$('#filt'))return;
     const tab=location.hash.slice(1).split('-')[0];
-    app.insertAdjacentHTML('beforeend',`<section id="filt" data-p="account"${tab==='account'?'':' hidden'}><h2>Message filter</h2><p>New messages, names and quiz responses that break the filter are deleted, and the sender is told. Ones you already had are only hidden.</p><form><label class="sw"><input type="checkbox" name="on">Filter incoming messages</label>
+    app.insertAdjacentHTML('beforeend',`<section id="filt" data-p="games"${tab==='games'?'':' hidden'}><h2>Message filter</h2><p>New messages, names and quiz responses that break the filter are deleted, and the sender is told. Ones you already had are only hidden.</p><form><label class="sw"><input type="checkbox" name="on">Filter incoming messages</label>
       <div class="who"><label class="sw"><input type="radio" name="mode" value="ai" checked>Use our AI</label><label class="sw"><input type="radio" name="mode" value="words">My own words</label></div>
       <label class="words">Words to hide, separated by commas<textarea name="words" rows="3" maxlength="2000"></textarea></label><button>Save filter</button><p class="err" role="alert"></p></form><details><summary>Filtered (<span class="n">0</span>)</summary><div class="list"></div></details></section>`);
     const box=$('#filt'),f=box.querySelector('form'),err=box.querySelector('.err');
